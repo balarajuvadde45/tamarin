@@ -231,7 +231,7 @@ class HubScreen extends StatelessWidget {
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [AppColors.violet50, AppColors.violet200],
+                            colors: [AppColors.primarySoft, AppColors.primaryLight],
                           ),
                           borderRadius: BorderRadius.circular(16),
                         ),

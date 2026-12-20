@@ -1,79 +1,48 @@
 import 'package:flutter/material.dart';
 
-/// Tamarin brand palette — **monochromatic violet**.
-///
-/// One hue (~248°) in a full tint/shade ramp plus violet-tinted neutrals.
-/// Nothing in the UI introduces a second hue, with a single deliberate
-/// exception: the FSSAI-mandated veg (green) / non-veg (brown) food marks,
-/// which are legally required to stay green/brown.
 class AppColors {
   AppColors._();
 
-  // ── Monochromatic violet ramp ──────────────────────────────────────────
-  static const Color violet50 = Color(0xFFF4F2FE);
-  static const Color violet100 = Color(0xFFE7E3FD);
-  static const Color violet200 = Color(0xFFCFC8FB);
-  static const Color violet300 = Color(0xFFB0A5F8);
-  static const Color violet400 = Color(0xFF9487F4);
-  static const Color violet500 = Color(0xFF7C6AF7); // brand anchor
-  static const Color violet600 = Color(0xFF6452DB);
-  static const Color violet700 = Color(0xFF4F3EC0);
-  static const Color violet800 = Color(0xFF3D2F9C);
-  static const Color violet900 = Color(0xFF2C2270);
-  static const Color violet950 = Color(0xFF1B1445);
+  static const primary = Color(0xFF00685E);
+  static const primaryDark = Color(0xFF06453F);
+  static const primaryLight = Color(0xFFCFEEE3);
+  static const primarySoft = Color(0xFFEDF8F3);
+  static const secondary = Color(0xFFA44024);
+  static const secondaryLight = Color(0xFFFFF2E9);
+  static const accent = secondary;
+  static const accentLight = secondaryLight;
+  static const marigold = Color(0xFFFFC65C);
 
-  /// Soft violet brand
-  static const Color primary = violet500;
-  static const Color primaryDark = violet700;
-  static const Color primaryLight = violet100;
-  static const Color primarySoft = violet50;
+  static const background = Color(0xFFFBF9F4);
+  static const surface = Color(0xFFFFFFFF);
+  static const card = surface;
+  static const textPrimary = Color(0xFF192F2B);
+  static const textSecondary = Color(0xFF4F605D);
+  static const textHint = Color(0xFF626F6A);
+  static const textOnPrimary = surface;
+  static const border = Color(0xFFD9DFD9);
+  static const divider = Color(0xFFE8EBE5);
+  static const shadow = Color(0x19192F2B);
 
-  /// Deeper step of the same hue for secondary CTAs
-  static const Color secondary = violet600;
-  static const Color secondaryLight = violet50;
+  static const success = Color(0xFF276841);
+  static const warning = Color(0xFF875207);
+  static const error = Color(0xFFB12E37);
+  static const info = Color(0xFF256478);
+  static const rating = warning;
+  static const discount = Color(0xFFA44024);
+  static const freeDelivery = Color(0xFF00685E);
 
-  /// Emphasis tone of the same hue (replaces the old green accent)
-  static const Color accent = violet700;
-  static const Color accentLight = violet100;
+  static const veg = Color(0xFF2E7D32);
+  static const nonVeg = Color(0xFF8B3A2E);
 
-  /// Violet-tinted canvas
-  static const Color background = Color(0xFFF7F6FC);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color card = Color(0xFFFFFFFF);
-
-  static const Color textPrimary = Color(0xFF191631);
-  static const Color textSecondary = Color(0xFF5A5570);
-  static const Color textHint = Color(0xFF9792AC);
-  static const Color textOnPrimary = Color(0xFFFFFFFF);
-
-  static const Color border = Color(0xFFE3E1EF);
-  static const Color divider = Color(0xFFEEECF8);
-  static const Color shadow = Color(0x1A4F3EC0);
-
-  // ── Semantic colors, desaturated to harmonise with the mono ramp ───────
-  static const Color success = Color(0xFF4C7A5C);
-  static const Color warning = Color(0xFF8A7A3F);
-  static const Color error = Color(0xFFB04A4A);
-  static const Color info = violet600;
-
-  /// Rating chips use the brand hue instead of amber.
-  static const Color rating = violet600;
-  static const Color discount = violet600;
-  static const Color freeDelivery = violet700;
-
-  // ── FSSAI exception (legally mandated, keep semantic) ──────────────────
-  static const Color veg = Color(0xFF2E7D32);
-  static const Color nonVeg = Color(0xFF8B3A2E); // FSSAI brown
-
-  /// Category tints — the same violet at descending intensities.
-  static const List<Color> categoryColors = [
-    violet100,
-    violet50,
-    Color(0xFFDBD6F8),
-    violet200,
-    Color(0xFFEFEDFD),
-    Color(0xFFE1DDFA),
-    Color(0xFFD8D2F7),
-    Color(0xFFF0EEFE),
+  static const categoryColors = [
+    Color(0xFFFFE5CF),
+    Color(0xFFFFEEC3),
+    Color(0xFFCFEDE4),
+    Color(0xFFF5DDE0),
+    Color(0xFFDDEBCD),
+    Color(0xFFFFEDDC),
+    Color(0xFFD5EBEF),
+    Color(0xFFEDE4D4),
   ];
 }

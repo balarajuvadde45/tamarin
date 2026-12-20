@@ -20,7 +20,7 @@ Worked for 2m 18s
 
 
 
-I researched the idea against current marketplace patterns and Indian compliance expectations as of September 3, 2026. Your idea is strong, but it is bigger than the current Nestly app. The current app is close to a home-business marketplace; your real vision is a local multi-category commerce platform for verified small businesses, food sellers, FMCG distributors, wholesalers, and boutiques.
+I researched the idea against current marketplace patterns and Indian compliance expectations as of September 3, 2026. Your idea is strong, but it is bigger than the current Tamarin app. The current app is close to a home-business marketplace; your real vision is a local multi-category commerce platform for verified small businesses, food sellers, FMCG distributors, wholesalers, and boutiques.
 Main Correction
 The app should no longer be positioned only as “home food / from home to home.” Your idea is:
 A marketplace for local entrepreneurs and small businesses to sell food, pickles, sweets, cloud-kitchen items, FMCG wholesale products, boutique clothing, sarees, handmade dresses, and other local products from their own business place.
@@ -124,11 +124,11 @@ Worked for 40m 22s
 Implemented the marketplace expansion across backend and Flutter.
 The app now supports local sellers from business places like kitchens, shops, boutiques, workshops, and FMCG warehouses, with category support for pickles, sweets/snacks, cloud kitchens, boutiques, handmade products, FMCG wholesale, MOQ/case-pack ordering, GST/FSSAI/KYC fields, stock tracking, wholesale slabs, packaged-food metadata, fashion metadata, and improved seller/admin flows.
 Key areas changed:
-- Backend schema, migration, serializers, seller/buyer/catalog/order routes: [schema.prisma](C:/nestly/Nestly/backend/prisma/schema.prisma), [marketplace.ts](C:/nestly/Nestly/backend/src/lib/marketplace.ts), [orders.ts](C:/nestly/Nestly/backend/src/routes/orders.ts)
-- Seed catalog now includes pickles, peanut chikki, boutique sarees, and FMCG wholesale products: [seed.ts](C:/nestly/Nestly/backend/prisma/seed.ts)
-- Flutter product/vendor models and API mapping expanded: [product.dart](C:/nestly/Nestly/lib/models/product.dart), [vendor.dart](C:/nestly/Nestly/lib/models/vendor.dart), [api_mappers.dart](C:/nestly/Nestly/lib/services/api_mappers.dart)
-- Seller product creation now captures inventory, compliance, wholesale slabs, food/package fields, and boutique/fashion fields: [seller_products_screen.dart](C:/nestly/Nestly/lib/screens/seller/seller_products_screen.dart)
-- Buyer product/cart UI now respects MOQ, case packs, wholesale pricing, stock, GST/FSSAI/product metadata: [product_screen.dart](C:/nestly/Nestly/lib/screens/product/product_screen.dart)
+- Backend schema, migration, serializers, seller/buyer/catalog/order routes: [schema.prisma](../backend/prisma/schema.prisma), [marketplace.ts](../backend/src/lib/marketplace.ts), [orders.ts](../backend/src/routes/orders.ts)
+- Seed catalog now includes pickles, peanut chikki, boutique sarees, and FMCG wholesale products: [seed.ts](../backend/prisma/seed.ts)
+- Flutter product/vendor models and API mapping expanded: [product.dart](../lib/models/product.dart), [vendor.dart](../lib/models/vendor.dart), [api_mappers.dart](../lib/services/api_mappers.dart)
+- Seller product creation now captures inventory, compliance, wholesale slabs, food/package fields, and boutique/fashion fields: [seller_products_screen.dart](../../tamarin_seller/lib/screens/seller/seller_products_screen.dart)
+- Buyer product/cart UI now respects MOQ, case packs, wholesale pricing, stock, GST/FSSAI/product metadata: [product_screen.dart](../lib/screens/product/product_screen.dart)
 - Seller onboarding/application/admin views now match the business-place model instead of “home only”.
 Verified:
 - npx prisma validate passed
@@ -310,7 +310,7 @@ Viewed an image
 
 
 
-Etsy’s useful reference points here are real product photos, clear seller identity, processing times, and listing-specific return terms. I’m checking those against Nestly’s product flow and documenting what remains. I’m also using the browser skill to inspect the updated web app’s layout and navigation.
+Etsy’s useful reference points here are real product photos, clear seller identity, processing times, and listing-specific return terms. I’m checking those against Tamarin’s product flow and documenting what remains. I’m also using the browser skill to inspect the updated web app’s layout and navigation.
 
 
 
@@ -437,9 +437,9 @@ Implemented authentication and checkout safeguards, seller approval, account del
 Verified: 19 backend tests, 9 Flutter tests, clean analysis, successful web release compilation, matching database schema, and zero reported npm vulnerabilities.
 Not yet store-ready. Production infrastructure, SMS credentials, signing, policies, and real-device testing remain required. Online payments, courier integration, and automated returns also remain unfinished.
 Your handoff:
-- [Deployment and Your Responsibilities](C:/nestly/Nestly/DEPLOY.md)
-- [Application Architecture](C:/nestly/Nestly/docs/ARCHITECTURE.md)
-- [Remaining Release Blockers](C:/nestly/Nestly/docs/RELEASE_READINESS.md)
+- [Deployment and Your Responsibilities](../DEPLOY.md)
+- [Application Architecture](../docs/ARCHITECTURE.md)
+- [Remaining Release Blockers](../docs/RELEASE_READINESS.md)
 Start with PostgreSQL, Redis, API/web hosting, SMS, and media storage. Nginx is optional with managed hosting; Kafka is unnecessary initially.
 Local preview: http://127.0.0.1:8088
 It uses an isolated database with reference categories and no fabricated sellers.

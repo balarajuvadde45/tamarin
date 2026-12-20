@@ -111,7 +111,7 @@ Target: production-grade, low-cost (~$80–180/month at launch scale), following
 
 **Web (two static sites):**
 1. S3 → Create bucket `tamarin-web-customer` (and `tamarin-web-partner`), Block Public Access **ON**.
-2. Build locally: `flutter build web --release --dart-define-from-file=config/release.json` (see `config/release.example.json` for the five HTTPS URLs) → upload `build/web/*` to the bucket (AWS CLI: `aws s3 sync build/web s3://tamarin-web-customer --delete`). Build the partner web the same way inside `../Nestly_Seller` → partner bucket.
+2. Build locally: `flutter build web --release --dart-define-from-file=config/release.json` (see `config/release.example.json` for the five HTTPS URLs) → upload `build/web/*` to the bucket (AWS CLI: `aws s3 sync build/web s3://tamarin-web-customer --delete`). Build the partner web the same way inside `../tamarin_seller` → partner bucket.
 3. CloudFront → Create distribution → origin = the bucket (OAC enabled), default root object `index.html`, viewer protocol HTTPS-only, compress yes, **price class limited to NA+EU+India** (cheaper).
 4. Custom error response: 403/404 → `/index.html` **200** (needed for SPA routes).
 5. Alternate domain name `tamarin.in` (+ `partner.tamarin.in`) with the ACM cert. Update Route 53 aliases (§6).

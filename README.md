@@ -1,45 +1,63 @@
+<img src="assets/brand/app-icon.png" width="88" alt="Tamarin">
+
 # Tamarin
 
-Tamarin is a marketplace for **homemade pickle businesses, sweet & snack makers, cloud kitchens, boutiques, and wholesale FMCG distributors** — local sellers, not restaurants. This repository is the **customer app**. The seller experience ships separately in `../tamarin_seller` (**Tamarin Partner** — onboarding, storefront, products, orders, admin console). Both apps share one Express/PostgreSQL backend: `backend/` in this repository.
+**Shop from local kitchens, makers and independent businesses.**
 
-| App | Repo | Package / bundle id |
-| --- | --- | --- |
-| **Tamarin** (customer shop) | this repo (`lib/main.dart`) | `in.tamarin.app` |
-| **Tamarin Partner** (seller app) | `../tamarin_seller` (`lib/main.dart`) | `in.tamarin.partner` |
+Find a jar of mango pickle, order sweets from a neighbourhood kitchen or browse a boutique nearby. Tamarin brings small shops and wholesale suppliers into one marketplace. Each order goes to one seller, so customers know who is preparing it and where to follow up.
 
-## Current Transaction Scope
+<p>
+  <img src="assets/brand/shop-preview.png" width="230" alt="Tamarin shop showing local departments and product categories">
+  <img src="assets/brand/partner-preview.png" width="230" alt="Tamarin Partner showing seller sign-in and shop setup">
+</p>
 
-Customers browse approved sellers, save favourites, manage addresses, and place single-seller orders (cash on delivery, plus online payments via Razorpay Payment Links when configured). Checkout validates prices, availability, stock, minimum quantities, case packs, and local serviceability on the server; online payments are confirmed by a signed provider webhook with automatic refunds and reconciliation. Sellers manage their storefront, products, and order status in the Partner app; administrators review business applications there too.
+## From discovery to delivery
 
-**This repository has release hardening, not a certification of production readiness.** The remaining owner work — payment, SMS, push, logistics and AWS setup — is documented step by step in [INTEGRATIONS.md](INTEGRATIONS.md) and [awshosting.md](awshosting.md). Delivery follows the seller’s city and configured pincodes, with the store pincode as the default.
-
-## Start Here
-
-[Run the customer and Partner apps locally](SETUP.md#local-preview-on-windows).
-
-- [Integrations you must do (owner checklist)](INTEGRATIONS.md)
-- [AWS hosting, step by step](awshosting.md)
-- [Local Setup](SETUP.md)
-- [Architecture and Data Flow](docs/ARCHITECTURE.md)
-- [Deployment, Scaling, and Owner Responsibilities](DEPLOY.md)
-- [Release Readiness and Remaining Work](docs/RELEASE_READINESS.md)
-- [Code Review Findings](docs/CODE_REVIEW.md)
-- [Backend Commands](backend/README.md)
-
-## Repository
-
-| Location | Responsibility |
+| Step | What customers can do |
 | --- | --- |
-| `lib/main.dart`, `lib/router/app_router.dart` | Customer app entry + navigation |
-| `lib/` | Customer screens, providers, models, API and socket clients |
-| `backend/src/` | Express routes, access control, checkout, payments, notifications |
-| `backend/prisma/` | PostgreSQL schema, versioned migrations, reference categories |
-| `backend/src/__tests__/`, `test/` | Backend and Flutter regression tests |
-| `android/`, `ios/`, `web/` | Customer platform configuration |
-| `config/`, `scripts/`, `deploy/` | Build configuration and deployment helpers |
-| `.github/workflows/` | Automated checks and platform compile jobs |
-| `tool/`, `assets/brand/` | Reproducible launcher artwork |
+| Find a shop | Set a delivery location, browse categories and search approved sellers. |
+| Build an order | Save favourites, choose quantities and check minimums or case packs. |
+| Check out | Select a saved address and pay on delivery or online when enabled. |
+| Follow the order | Check status updates in My Orders and view the receipt and invoice number. |
 
-The standard seed creates reference categories only. The separate Windows preview creates sample stores and accounts in a dedicated local database and generates its own password. Use sample information there. Audit existing data before importing it into production.
+The server checks prices, stock, quantities and delivery coverage before accepting an order. Online payments use Razorpay Payment Links and signed webhook confirmation.
 
-Store identifiers: customer `in.tamarin.app` (this repo), partner `in.tamarin.partner` (`tamarin_seller`). Confirm domain ownership before creating store listings; published identifiers are not casual configuration changes.
+## Try the marketplace locally
+
+Keep `tamarin` and `tamarin_seller` beside each other. Follow the [Windows setup guide](SETUP.md#local-preview-on-windows) to install dependencies, build both apps and start the sample marketplace.
+
+1. Open [Tamarin](http://127.0.0.1:8080/) as `buyer@tamarin.test`. Add Avakaya Mango Pickle to your cart and choose cash on delivery.
+2. Open [Tamarin Partner](http://127.0.0.1:8081/) as `seller@tamarin.test` and confirm the order.
+3. Return to **My Orders** to see the updated status.
+
+The preview generates a password in `.local-preview/demo-password.txt`. Keep it private. Sample shops and accounts belong to the local preview. The standard database seed creates reference categories only.
+
+## Inside the project
+
+| Component | Location | Responsibility |
+| --- | --- | --- |
+| Tamarin ? `in.tamarin.app` | [Flutter app](lib/main.dart) ? [Routes](lib/router/app_router.dart) | Shopping, checkout and order history |
+| Tamarin Partner ? `in.tamarin.partner` | Sibling repository `../tamarin_seller` | Seller tools and administrator reviews |
+| Shared API | [Express](backend/src/) ? [Prisma](backend/prisma/) | Access control, PostgreSQL data, orders, payments and notifications |
+
+The cream T forms a market awning. A marigold leaf sits beside it on deep teal (`#00685E`). The [Flutter drawing](lib/core/theme/tamarin_mark.dart) supplies both the in-app mark and the launcher artwork.
+
+## Development
+
+Run these commands from this repository after setup.
+
+```sh
+flutter analyze
+flutter test
+flutter build web --release --no-web-resources-cdn
+```
+
+After changing the mark, run `flutter test tool/generate_brand_assets_test.dart` to regenerate the icons.
+
+[Architecture](docs/ARCHITECTURE.md) ? [Backend commands](backend/README.md) ? [Code review](docs/CODE_REVIEW.md)
+
+## Before launch
+
+This is a local preview. Confirm domain and store identifiers, configure production endpoints, and verify payments, messaging, notifications and delivery with the selected providers.
+
+[Release checklist](docs/RELEASE_READINESS.md) ? [Integrations](INTEGRATIONS.md) ? [Deployment](DEPLOY.md) ? [AWS hosting](awshosting.md)

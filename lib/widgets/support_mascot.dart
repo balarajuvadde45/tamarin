@@ -36,13 +36,13 @@ class SupportMascot extends StatelessWidget {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [AppColors.violet500, AppColors.violet800],
+                colors: [AppColors.primary, AppColors.primaryDark],
               ),
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white, width: 2.5),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.violet700.withValues(alpha: 0.35),
+                  color: AppColors.primaryDark.withValues(alpha: 0.35),
                   blurRadius: 16,
                   offset: const Offset(0, 6),
                 ),
@@ -191,7 +191,7 @@ class _SupportSheetState extends State<_SupportSheet> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [AppColors.violet500, AppColors.violet800],
+                    colors: [AppColors.primary, AppColors.primaryDark],
                   ),
                   shape: BoxShape.circle,
                 ),

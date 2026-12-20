@@ -81,7 +81,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
           // a null crash at flexible_space_bar.dart:321 in this SDK build).
           SliverAppBar(
             pinned: true,
-            backgroundColor: AppColors.violet700,
+            backgroundColor: AppColors.primaryDark,
             foregroundColor: Colors.white,
             title: AnimatedOpacity(
               duration: const Duration(milliseconds: 180),

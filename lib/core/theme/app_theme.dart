@@ -16,6 +16,10 @@ class AppTheme {
         seedColor: AppColors.primary,
         primary: AppColors.primary,
         secondary: AppColors.secondary,
+        primaryContainer: AppColors.primaryLight,
+        onPrimaryContainer: AppColors.primaryDark,
+        secondaryContainer: AppColors.secondaryLight,
+        onSecondaryContainer: AppColors.secondary,
         surface: AppColors.surface,
         error: AppColors.error,
         brightness: Brightness.light,
@@ -83,7 +87,7 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        elevation: 2,
+        elevation: 0,
         shadowColor: AppColors.shadow,
         color: AppColors.card,
         surfaceTintColor: Colors.transparent,
@@ -97,7 +101,7 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textOnPrimary,
-          overlayColor: AppColors.violet600.withValues(alpha: 0.35),
+          overlayColor: AppColors.primaryDark.withValues(alpha: 0.35),
           elevation: 0,
           minimumSize: const Size.fromHeight(48),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -138,7 +142,7 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textOnPrimary,
-          overlayColor: AppColors.violet600.withValues(alpha: 0.35),
+          overlayColor: AppColors.primaryDark.withValues(alpha: 0.35),
           minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),

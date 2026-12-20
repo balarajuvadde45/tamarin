@@ -58,7 +58,7 @@ class CategoryTree {
       shortLabel: 'Pickles',
       description: 'Homemade veg & non-veg pickles, podis, spices & masalas',
       icon: Icons.spa_rounded,
-      color: Color(0xFFDBD6F8),
+      color: Color(0xFFFFE5CF),
       imageUrl:
           'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400',
       children: [
@@ -99,7 +99,7 @@ class CategoryTree {
       description:
           'Licensed cloud kitchens & home chefs — fresh meals, thalis and bakes',
       icon: Icons.soup_kitchen_rounded,
-      color: Color(0xFFCFC8FB),
+      color: Color(0xFFFFEEC3),
       imageUrl:
           'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
       children: [
@@ -154,7 +154,7 @@ class CategoryTree {
       description:
           'Local boutiques, ethnic wear, handloom & stitched fashion from local makers',
       icon: Icons.checkroom_rounded,
-      color: Color(0xFFB0A5F8),
+      color: Color(0xFFCFEDE4),
       imageUrl:
           'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?w=400',
       children: [
@@ -209,7 +209,7 @@ class CategoryTree {
       description:
           'Distributor case packs, oils, groceries & GST-ready supplies for local businesses',
       icon: Icons.local_grocery_store_rounded,
-      color: Color(0xFFE7E3FD),
+      color: Color(0xFFF5DDE0),
       imageUrl:
           'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=400',
       children: [

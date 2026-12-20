@@ -16,7 +16,7 @@ class RatingChip extends StatelessWidget {
 
   Color get _bg {
     if (rating >= 4.0) return AppColors.success;
-    if (rating >= 3.0) return AppColors.violet800;
+    if (rating >= 3.0) return AppColors.primaryDark;
     return AppColors.warning;
   }
 

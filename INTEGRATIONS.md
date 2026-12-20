@@ -84,7 +84,7 @@ The customer app reads recent updates from `/api/buyer/notifications`. Order cha
 **Your steps:**
 1. **Google Play Console** account ($25 once) → create TWO apps from the TWO repos:
    - "Tamarin" — package `in.tamarin.app` ← build in this repo (`flutter build appbundle --release`)
-   - "Tamarin Partner" — package `in.tamarin.partner` ← build in `../Nestly_Seller`
+   - "Tamarin Partner" — package `in.tamarin.partner` ← build in `../tamarin_seller`
 2. Each listing needs: privacy policy URL, terms URL, refund/cancellation policy (add a refund policy page + route — currently missing, see CODE_REVIEW #27), app icons (already generated), screenshots, data-safety form (collects: name, phone, email, address — declare accordingly).
 3. **Apple Developer** account ($99/yr) → same two apps with bundle IDs `in.tamarin.app` / `in.tamarin.partner` (iOS flavors need Xcode schemes — see §9).
 4. Account deletion must be reachable in-app (✅ both apps have `/account/delete`).
@@ -92,7 +92,7 @@ The customer app reads recent updates from `/api/buyer/notifications`. Order cha
 ## 9. iOS, on macOS (one-time)
 
 Each repo builds its own iOS app — no flavors needed:
-1. Open `ios/Runner.xcworkspace` in Xcode for each repo, set the team, and set `PRODUCT_BUNDLE_IDENTIFIER`: `in.tamarin.app` (Nestly) / `in.tamarin.partner` (Nestly_Seller) plus display name (Tamarin / Tamarin Partner).
+1. Open `ios/Runner.xcworkspace` in Xcode for each repo, set the team, and set `PRODUCT_BUNDLE_IDENTIFIER`: `in.tamarin.app` (Tamarin) / `in.tamarin.partner` (tamarin_seller) plus display name (Tamarin / Tamarin Partner).
 2. `flutter build ipa --release` in each repo.
 
 ## 10. Domain, policies & compliance (before store submission)

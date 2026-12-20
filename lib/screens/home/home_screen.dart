@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/tamarin_mark.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/utils/store_links.dart';
 import '../../providers/location_provider.dart';
@@ -14,6 +15,7 @@ import '../../widgets/category_chip.dart';
 import '../../widgets/marketplace_header.dart';
 import '../../widgets/product_card.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/support_mascot.dart';
 import '../../widgets/vendor_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -53,7 +55,12 @@ class _HomeScreenState extends State<HomeScreen> {
               backgroundColor: AppColors.surface,
               elevation: 0,
               toolbarHeight: 64,
-              titleSpacing: pad,
+              leadingWidth: pad + 38,
+              leading: Align(
+                alignment: Alignment.centerRight,
+                child: Semantics(label: 'Tamarin', child: const TamarinMark(38)),
+              ),
+              titleSpacing: 10,
               title: InkWell(
                 onTap: () => showDeliveryLocationPicker(context),
                 borderRadius: BorderRadius.circular(8),
@@ -83,6 +90,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     Text(
                       deliveryLocation.location.short,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -93,6 +102,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               actions: [
+                IconButton(
+                  onPressed: () => showSupportSheet(context),
+                  icon: const Icon(Icons.help_outline_rounded),
+                  tooltip: 'Help & support',
+                ),
                 IconButton(
                   onPressed: () => context.push('/cart'),
                   icon: const Icon(Icons.shopping_bag_outlined),
@@ -105,13 +119,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Mobile hub chips: Food · Pickles · Clothes
-                  if (!wide) ...[
-                    const SizedBox(height: 8),
-                    const MarketplaceHeader(),
-                    const SizedBox(height: 4),
-                  ],
-
                   // Search bar
                   Padding(
                     padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
@@ -144,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                'Search pickles, sweets, boutiques, FMCG...',
+                                'Search shops and products',
                                 style: TextStyle(
                                   color: AppColors.textHint,
                                   fontSize: 14,
@@ -158,7 +165,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
-                  // Shop by world: Food / Pickles / Clothes
                   const SizedBox(height: 8),
                   const HubShowcase(),
                   const SizedBox(height: 20),
@@ -271,7 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           begin: Alignment.centerLeft,
                                           end: Alignment.centerRight,
                                           colors: [
-                                            Colors.black.withValues(alpha: 0.7),
+                                            AppColors.textPrimary.withValues(alpha: 0.88),
                                             Colors.black.withValues(
                                               alpha: 0.15,
                                             ),
@@ -360,8 +366,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Padding(
                       padding: EdgeInsets.fromLTRB(pad, 24, pad, 0),
                       child: SectionHeader(
-                        title: 'What do you need?',
-                        subtitle: 'Pickles, sweets, fashion, wholesale and more',
+                        title: 'Browse categories',
                         actionLabel: 'See all',
                         onAction: () => context.push('/categories'),
                       ),
@@ -486,7 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [AppColors.violet50, AppColors.violet100],
+                          colors: [AppColors.secondaryLight, AppColors.background],
                         ),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
@@ -500,7 +505,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'Sell from your place',
+                                  'Open a shop on Tamarin',
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 18,
@@ -508,7 +513,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Join ${AppConstants.appName} as a food seller, boutique, handmade brand or FMCG distributor.',
+                                  'Reach local customers with ${AppConstants.appName} Partner.',
                                   style: const TextStyle(
                                     fontSize: 13,
                                     color: AppColors.textSecondary,

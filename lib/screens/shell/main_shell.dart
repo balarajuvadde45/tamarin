@@ -152,11 +152,12 @@ class MainShell extends StatelessWidget {
             ),
         ],
       ),
-      // Support mascot replaces the old Sell FAB in this corner.
-      floatingActionButton: const Padding(
-        padding: EdgeInsets.only(bottom: 64),
-        child: SupportMascot(),
-      ),
+      floatingActionButton: Uri.parse(location).path == '/home'
+          ? null
+          : const Padding(
+              padding: EdgeInsets.only(bottom: 64),
+              child: SupportMascot(),
+            ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

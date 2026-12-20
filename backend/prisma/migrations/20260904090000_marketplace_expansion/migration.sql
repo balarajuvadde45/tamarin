@@ -1,4 +1,4 @@
--- Expand Nestly from a home-food marketplace into a local retail, food, fashion,
+-- Expand Tamarin from a home-food marketplace into a local retail, food, fashion,
 -- and B2B wholesale marketplace.
 
 ALTER TYPE "VendorType" ADD VALUE IF NOT EXISTS 'FOOD_OUTLET';

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/app_constants.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/tamarin_mark.dart';
 import '../core/utils/responsive.dart';
 import '../core/utils/store_links.dart';
 import '../providers/location_provider.dart';
@@ -45,19 +46,7 @@ class MarketplaceHeader extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   child: Row(
                     children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.home_work_rounded,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
+                      const TamarinMark(42),
                       const SizedBox(width: 10),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,7 +60,7 @@ class MarketplaceHeader extends StatelessWidget {
                             ),
                           ),
                           const Text(
-                            'Pickles / Cloud kitchens / Boutiques / Wholesale',
+                            'Your neighbourhood market',
                             style: TextStyle(
                               fontSize: 11,
                               color: AppColors.textSecondary,
@@ -159,7 +148,7 @@ class MarketplaceHeader extends StatelessWidget {
                 top: BorderSide(color: AppColors.divider),
                 bottom: BorderSide(color: AppColors.divider),
               ),
-              color: AppColors.violet50,
+              color: AppColors.primarySoft,
             ),
             child: Center(
               child: ConstrainedBox(
@@ -402,13 +391,8 @@ class HubShowcase extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Shop by world',
+            'Explore your neighbourhood',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Pickles / Cloud kitchens / Boutiques / Wholesale',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: 14),
           LayoutBuilder(
@@ -423,7 +407,7 @@ class HubShowcase extends StatelessWidget {
                   crossAxisCount: cols,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  mainAxisExtent: 92 + 6 * MediaQuery.textScalerOf(context).scale(16),
+                  mainAxisExtent: 82 + 5 * MediaQuery.textScalerOf(context).scale(16),
                 ),
                 itemBuilder: (context, i) {
                   final hub = CategoryTree.hubs[i];
@@ -446,7 +430,7 @@ class _HubCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: hub.color.withValues(alpha: 0.55),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -460,9 +444,9 @@ class _HubCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: hub.color),
           ),
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -476,7 +460,7 @@ class _HubCard extends StatelessWidget {
                       color: hub.color,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(hub.icon, size: 24),
+                    child: Icon(hub.icon, size: 24, color: AppColors.textPrimary),
                   ),
                   const Icon(Icons.chevron_right_rounded, color: AppColors.primaryDark),
                 ],
@@ -495,7 +479,7 @@ class _HubCard extends StatelessWidget {
               Text(
                 hub.children.isEmpty
                     ? hub.description
-                    : hub.children.map((c) => c.name).take(3).join(' / '),
+                    : hub.children.map((c) => c.name).where((name) => name != hub.name).take(2).join(', '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(

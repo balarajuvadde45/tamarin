@@ -249,14 +249,14 @@ class _VendorScreenState extends State<VendorScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.violet100,
+                              color: AppColors.primaryLight,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Row(
                               children: [
                                 const Icon(
                                   Icons.local_offer_rounded,
-                                  color: AppColors.violet800,
+                                  color: AppColors.primaryDark,
                                   size: 18,
                                 ),
                                 const SizedBox(width: 8),
@@ -264,7 +264,7 @@ class _VendorScreenState extends State<VendorScreen> {
                                   child: Text(
                                     vendor.offerText!,
                                     style: const TextStyle(
-                                      color: AppColors.violet800,
+                                      color: AppColors.primaryDark,
                                       fontWeight: FontWeight.w600,
                                       fontSize: 13,
                                     ),

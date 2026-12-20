@@ -1,36 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:tamarin/core/theme/tamarin_mark.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Reuses Tamarin's existing Material storefront mark for native launcher artwork.
 void main() {
   test('generate launcher assets', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final font = FontLoader('MaterialIcons');
-    font.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await font.load();
     Future<void> render(String path, int size) async {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      canvas.drawColor(const Color(0xFF7C6AF7), BlendMode.src);
-      final painter = TextPainter(
-        text: TextSpan(
-          text: String.fromCharCode(Icons.home_work_rounded.codePoint),
-          style: TextStyle(
-            fontFamily: 'MaterialIcons',
-            fontSize: size * 0.55,
-            color: Colors.white,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      painter.paint(
-        canvas,
-        Offset((size - painter.width) / 2, (size - painter.height) / 2),
-      );
+      const TamarinPainter().paint(canvas, Size.square(size.toDouble()));
       final picture = recorder.endRecording();
       final image = await picture.toImage(size, size);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -39,7 +21,6 @@ void main() {
       await file.writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
       picture.dispose();
-      painter.dispose();
     }
 
     await render('assets/brand/app-icon.png', 1024);
@@ -78,5 +59,38 @@ void main() {
       await render('web/icons/Icon-maskable-$size.png', size);
     }
     await render('web/favicon.png', 32);
+    for (final size in [16, 32, 64, 128, 256, 512, 1024]) {
+      await render(
+        'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_$size.png',
+        size,
+      );
+    }
+    // Windows accepts PNG frames inside an ICO directory.
+    final png = await File(
+      'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png',
+    ).readAsBytes();
+    final length = ByteData(4)..setUint32(0, png.length, Endian.little);
+    await File('windows/runner/resources/app_icon.ico').writeAsBytes([
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      32,
+      0,
+      ...length.buffer.asUint8List(),
+      22,
+      0,
+      0,
+      0,
+      ...png,
+    ]);
   });
 }

@@ -1,5 +1,3 @@
-> **Note:** the brand was renamed **Nestly → Tamarin** on 2026-11-14, after this review was written; file paths and code names below use the pre-rename name.
-
 # Full-Project Code Review — 2026-11-14
 
 > This is a historical review. Several findings have since been addressed, including webhook parsing, refund tracking, payment status display and seller order handling. See [Release readiness](RELEASE_READINESS.md) for the current limits and remaining verification.
@@ -140,13 +138,13 @@ Fix: fix P0-1, then make the sweep check `fetchLink` before cancelling, set `REF
 - `env.ts:107-112`: `CORS_ORIGIN='*'` in prod crashes startup with a raw `new URL('*')` TypeError instead of the intended message.
 - `index.ts`: shutdown races; no `server.on('error')` for EADDRINUSE; catch message blames Postgres even when Redis failed.
 - `bcrypt` cost 10; `jwt.verify` without `algorithms` pin (defense-in-depth).
-- Admin screen dev leftovers (`'(admin@nestly.app)'` hint, Prisma-table phrasing, raw DB ids in cards).
+- Admin screen dev leftovers (old admin email hint, Prisma-table phrasing, raw DB ids in cards).
 - "Home business / homemade" positioning leftovers in live strings (`seller_entry_screen.dart:101,241,245,328`, `seller_dashboard_screen.dart:264`); dead screens `BecomeSellerScreen` / `SellerOnboardScreen` contain the worst copy ("worldwide", hardcoded Madhapur) and are unreachable.
 - Dead code: `become_seller_screen.dart` (unrouted), most of `seller_onboard_screen.dart` (endpoint 410), `socket_service.offAll`, `banner_item.actionRoute`, `product.extras`, unused `gstPercent`/anim constants, unused `flutter_staggered_grid_view` dep.
 - `pubspec.yaml` google_fonts fetched at runtime — bundle Poppins for offline first launch.
 - No web session persistence (tokens memory-only on web — users logged out on refresh; intentional but document it).
 - `widget_test.dart` asserts only the app name; no widget tests for ProductCard/stepper/veg badge/replace-cart dialog.
-- macOS/windows/linux runners still carry `com.example.homeFoods` / `home_foods` branding; `linux/CMakeLists.txt:10` has `com.example.nestly`.
+- The desktop runners used inconsistent app names and example identifiers at the time of review.
 - `backend/Implemented_thr_codex.md` (a pasted chat transcript) shouldn't ship in the repo; `backend/uploads/*` should be gitignored beyond `.gitkeep`.
 - Accessibility gaps across screens: no Semantics on veg badge, stepper, rating chips, decorative icons; several 10–11px fonts.
 
@@ -171,7 +169,7 @@ Fix: fix P0-1, then make the sweep check `fetchLink` before cancelling, set `REF
 | Auth security | ⚠️ Twilio Verify fail-closed ✅, but no logout/revocation/refresh (4), 7-day tokens |
 | Docs accuracy | ❌ README/ARCHITECTURE/RELEASE_READINESS/DEPLOY are stale vs the commerce commit (they claim no payments/uploads/invoices/reviews — all now exist); only AWS_DEPLOYMENT.md is current |
 
-**Verified-good (no action needed):** checkout idempotency (`@@unique(customerId, idempotencyKey)` + requestHash 409), Serializable stock decrement (race-free), quote-hash binding, schema↔migrations exact 1:1 sync, timing-safe HMAC comparison (once the body bug is fixed), seed is reference-categories-only, create-admin has no backdoor, `.env.example` clean, no keystores/`.env` committed, release signing refuses debug fallback, `in.nestly.app` consistent across Android/iOS, docker hardening (non-root, read-only, no-new-privileges), TLS config in nginx.
+**Verified-good (no action needed):** checkout idempotency (`@@unique(customerId, idempotencyKey)` + requestHash 409), Serializable stock decrement (race-free), quote-hash binding, schema↔migrations exact 1:1 sync, timing-safe HMAC comparison (once the body bug is fixed), seed is reference-categories-only, create-admin has no backdoor, `.env.example` clean, no keystores/`.env` committed, release signing refuses debug fallback, `in.tamarin.app` consistent across Android/iOS, docker hardening (non-root, read-only, no-new-privileges), TLS config in nginx.
 
 ---
 

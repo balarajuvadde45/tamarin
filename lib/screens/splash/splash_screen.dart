@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/tamarin_mark.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, this.initialRoute = '/home'});
@@ -50,13 +51,7 @@ class _SplashScreenState extends State<SplashScreen>
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              AppColors.primarySoft,
-              AppColors.primaryLight,
-              Colors.white,
-              AppColors.primarySoft,
-            ],
-            stops: [0.0, 0.35, 0.7, 1.0],
+            colors: [AppColors.background, AppColors.primarySoft],
           ),
         ),
         child: FadeTransition(
@@ -66,34 +61,14 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 104,
-                  height: 104,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.22),
-                        blurRadius: 28,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
-                    border: Border.all(color: AppColors.primaryLight, width: 2),
-                  ),
-                  child: const Icon(
-                    Icons.home_work_rounded,
-                    size: 52,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(height: 28),
+                const TamarinMark(104),
+                const SizedBox(height: 20),
                 Text(
                   AppConstants.appName,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
                         color: AppColors.primaryDark,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
+                        letterSpacing: -0.8,
                       ),
                 ),
                 const SizedBox(height: 8),
