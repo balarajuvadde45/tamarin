@@ -1,4 +1,6 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import {
   serializeBanner,
@@ -8,6 +10,19 @@ import {
 } from '../lib/serializers';
 
 export const catalogRouter = Router();
+
+function availableSeller(query: Request['query']): Prisma.VendorWhereInput {
+  const city = z.string().trim().max(120).optional().parse(query.city);
+  const pin = z.string().regex(/^\d{6}$/).optional().parse(query.pincode);
+  return {
+    isApproved: true,
+    ...(city ? { city: { equals: city, mode: 'insensitive' } } : {}),
+    ...(pin ? { OR: [
+      { serviceablePincodesJson: { contains: JSON.stringify(pin) } },
+      { serviceablePincodesJson: '[]', pincode: pin },
+    ] } : {}),
+  };
+}
 
 /**
  * Unified search — products + vendors in one round-trip.
@@ -34,7 +49,7 @@ catalogRouter.get('/search', async (req, res, next) => {
       prisma.product.findMany({
         where: {
           isAvailable: true,
-          vendor: { isApproved: true },
+          vendor: availableSeller(req.query),
           ...(vegOnly ? { isVeg: true } : {}),
           OR: [
             { name: { contains: q, mode: 'insensitive' } },
@@ -51,7 +66,7 @@ catalogRouter.get('/search', async (req, res, next) => {
       }),
       prisma.vendor.findMany({
         where: {
-          isApproved: true,
+          AND: availableSeller(req.query),
           ...(vegOnly ? { isPureVeg: true } : {}),
           OR: [
             { name: { contains: q, mode: 'insensitive' } },
@@ -108,7 +123,6 @@ catalogRouter.get('/vendors', async (req, res, next) => {
       q,
       vegOnly,
       sortBy = 'popular',
-      city,
     } = req.query as Record<string, string | undefined>;
 
     const orderBy =
@@ -122,8 +136,7 @@ catalogRouter.get('/vendors', async (req, res, next) => {
 
     const vendors = await prisma.vendor.findMany({
       where: {
-        isApproved: true,
-        ...(city ? { city } : {}),
+        AND: [availableSeller(req.query), ...(categoryId ? [{ OR: [{ categoriesJson: { contains: categoryId } }, { products: { some: { categoryId, isAvailable: true } } }] }] : [])],
         ...(vegOnly === 'true' ? { isPureVeg: true } : {}),
         ...(q
           ? {
@@ -135,9 +148,6 @@ catalogRouter.get('/vendors', async (req, res, next) => {
                 { businessAddress: { contains: q, mode: 'insensitive' } },
               ],
             }
-          : {}),
-        ...(categoryId
-          ? { AND: [{ OR: [{ categoriesJson: { contains: categoryId } }, { products: { some: { categoryId, isAvailable: true } } }] }] }
           : {}),
       },
       orderBy,
@@ -168,7 +178,7 @@ catalogRouter.get('/vendors/:id', async (req, res, next) => {
 catalogRouter.get('/vendors/:id/products', async (req, res, next) => {
   try {
     const products = await prisma.product.findMany({
-      where: { vendorId: req.params.id, isAvailable: true, vendor: { isApproved: true } },
+      where: { vendorId: req.params.id, isAvailable: true, vendor: availableSeller(req.query) },
       take: 120,
       orderBy: { name: 'asc' },
     });
@@ -187,7 +197,7 @@ catalogRouter.get('/products', async (req, res, next) => {
     const products = await prisma.product.findMany({
       where: {
         isAvailable: true,
-          vendor: { isApproved: true },
+          vendor: availableSeller(req.query),
         ...(categoryId ? { categoryId } : {}),
         ...(vendorId ? { vendorId } : {}),
         ...(vegOnly === 'true' ? { isVeg: true } : {}),
@@ -217,7 +227,7 @@ catalogRouter.get('/products', async (req, res, next) => {
 catalogRouter.get('/products/:id', async (req, res, next) => {
   try {
     const product = await prisma.product.findFirst({
-      where: { id: req.params.id, isAvailable: true, vendor: { isApproved: true } },
+      where: { id: req.params.id, isAvailable: true, vendor: availableSeller(req.query) },
     });
     if (!product) {
       res.status(404).json({ error: 'Product not found' });
@@ -229,7 +239,7 @@ catalogRouter.get('/products/:id', async (req, res, next) => {
   }
 });
 
-catalogRouter.get('/home', async (_req, res, next) => {
+catalogRouter.get('/home', async (req, res, next) => {
   try {
     const [categories, banners, vendors, products] = await Promise.all([
       prisma.shopCategory.findMany({ orderBy: { sortOrder: 'asc' } }),
@@ -237,9 +247,9 @@ catalogRouter.get('/home', async (_req, res, next) => {
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
       }),
-      prisma.vendor.findMany({ where: { isApproved: true }, orderBy: { orderCount: 'desc' }, take: 60 }),
+      prisma.vendor.findMany({ where: availableSeller(req.query), orderBy: { orderCount: 'desc' }, take: 60 }),
       prisma.product.findMany({
-        where: { isAvailable: true, vendor: { isApproved: true } },
+        where: { isAvailable: true, vendor: availableSeller(req.query) },
         orderBy: { reviewCount: 'desc' },
         take: 12,
       }),

@@ -24,6 +24,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Address? _selectedAddress;
   bool _placing = false;
   String _paymentMethod = 'COD';
+  bool _onlineAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPaymentMethods();
+  }
+
+  Future<void> _loadPaymentMethods() async {
+    try {
+      final result = await context.read<ApiClient>().get('/api/orders/payment-methods');
+      if (mounted) setState(() => _onlineAvailable = (result['methods'] as List).contains('UPI'));
+    } on ApiException {
+      // Cash on delivery remains available when the methods request fails.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +72,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           title: 'Login required',
           subtitle: 'Sign in to place an order with your saved address.',
           actionLabel: 'Login',
-          onAction: () => context.push('/login'),
+          onAction: () => context.push('/login?next=/checkout'),
         ),
       );
     }
@@ -203,9 +219,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 subtitle: 'Pay in cash when your order arrives.',
               ),
               const SizedBox(height: 10),
-              _paymentOption(
-                context,
-                value: 'UPI',
+              if (_onlineAvailable) _paymentOption(
+                  context,
+                  value: 'UPI',
                 icon: Icons.credit_card_rounded,
                 title: 'Pay Online',
                 subtitle: 'UPI, cards or wallets via a secure payment link.',
@@ -388,7 +404,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please log in to place an order')),
         );
-        context.push('/login');
+        context.push('/login?next=/checkout');
       }
       return;
     }

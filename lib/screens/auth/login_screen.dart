@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
@@ -48,7 +49,7 @@ class _LoginScreenState extends State<LoginScreen>
     _methodTabs = TabController(
       length: 2,
       vsync: this,
-      initialIndex: 0,
+      initialIndex: AppConfig.isLocalPreview ? 1 : 0,
     );
   }
 
@@ -153,7 +154,9 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Login or create an account to order & sell',
+                  AppConfig.isLocalPreview
+                      ? 'Use your demo email and password. SMS is off in this preview.'
+                      : 'Sign in or create an account to place an order',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
@@ -385,6 +388,7 @@ class _LoginScreenState extends State<LoginScreen>
         TextField(
           controller: _passwordController,
           obscureText: _obscure,
+          onSubmitted: (_) => _signIn(auth),
           autofillHints: const [AutofillHints.password],
           decoration: InputDecoration(
             labelText: 'Password',
@@ -399,23 +403,7 @@ class _LoginScreenState extends State<LoginScreen>
         ),
         const SizedBox(height: 18),
         ElevatedButton(
-          onPressed: auth.isLoading
-              ? null
-              : () async {
-                  final email = _emailController.text.trim();
-                  final pass = _passwordController.text;
-                  if (email.isEmpty || pass.length < 4) {
-                    _toast('Enter email and password');
-                    return;
-                  }
-                  final ok = await auth.loginWithEmail(email, pass);
-                  if (!mounted) return;
-                  if (ok) {
-                    _goAfterLogin(context, auth);
-                  } else {
-                    _toast(auth.error ?? 'Login failed');
-                  }
-                },
+          onPressed: auth.isLoading ? null : () => _signIn(auth),
           child: auth.isLoading
               ? const SizedBox(
                   height: 22,
@@ -425,10 +413,27 @@ class _LoginScreenState extends State<LoginScreen>
                     color: Colors.white,
                   ),
                 )
-              : const Text('Login'),
+              : const Text('Sign in'),
         ),
       ],
     );
+  }
+
+  Future<void> _signIn(AuthProvider auth) async {
+    if (auth.isLoading) return;
+    final email = _emailController.text.trim();
+    final pass = _passwordController.text;
+    if (email.isEmpty || pass.length < 4) {
+      _toast('Enter email and password');
+      return;
+    }
+    final ok = await auth.loginWithEmail(email, pass);
+    if (!mounted) return;
+    if (ok) {
+      _goAfterLogin(context, auth);
+    } else {
+      _toast(auth.error ?? 'Login failed');
+    }
   }
 
   Widget _signupBody(AuthProvider auth) {
@@ -600,10 +605,6 @@ class _LoginScreenState extends State<LoginScreen>
     final next = widget.nextPath;
     if (next != null && next.startsWith('/')) {
       context.go(next);
-      return;
-    }
-    if (auth.user?.role == 'ADMIN') {
-      context.go('/admin/applications');
       return;
     }
     auth.enterBuyerMode();

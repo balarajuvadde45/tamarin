@@ -23,19 +23,19 @@ Status: **not yet cleared for public store submission**. Removing prototype beha
 
 ## Remaining Product Work
 
-The current usable transaction scope is local, single-seller COD. Do not market or enable the following as connected services until they are implemented and tested:
+The local preview runs single-seller cash orders. The following items need operational setup or further testing before a public launch.
 
 | Capability | Current limit / required work |
 | --- | --- |
-| Online payments and settlements | No provider checkout, signed webhooks, refund ledger, commissions or seller payouts |
-| Delivery coverage | Exact seller pincode and city only; no distance engine, shipping rates, pickup scheduling or courier integration |
+| Online payments and settlements | Hosted checkout, signed callbacks, refunds and a commission ledger have automated coverage with simulated provider responses. Verify them against the provider and implement actual bank payouts and settlement reconciliation. |
+| Delivery coverage | Seller-configured pincodes within a city. Distance pricing, pickup scheduling and courier dispatch are outside the local flow. |
 | Returns and support | Listing return fields exist; no complete case/refund workflow or support ticket integration |
-| Invoicing | Tax-inclusive quote calculation exists; no compliant invoice issuance or financial reconciliation system |
-| Media | HTTPS image links only; owner must provide hosting, rights checks and moderation; no upload pipeline |
-| Notifications | Live sockets/polling while app is open; no durable background FCM/APNs or transactional email |
+| Invoicing | Delivery issues a numbered HTML invoice. Validate the tax fields and accounting process before live sales. |
+| Media | Seller image uploads work. Arrange shared durable storage, backups, rights checks, scanning and moderation. |
+| Notifications | Order history and in-app updates persist. Background push and transactional email remain unconnected. |
 | Identity | No email/password recovery, administrator MFA, refresh-token rotation or device-session console |
-| Large catalog/history | Customer API pagination exists but UI history paging and large seller-list/search pagination need work |
-| Reviews and moderation | Do not represent seeded/legacy ratings as verified buyer reviews; a verified-purchase review/dispute workflow is not established |
+| Large catalog/history | Customer history has paging. Test large seller order lists, search and catalog pagination under load. |
+| Reviews and moderation | The API ties product reviews to delivered purchases. Sample ratings are illustrative. Define moderation and dispute handling. |
 | Retention | Anonymization exists; approved retention schedule, automated purge jobs, backup handling and request operations are still needed |
 
 These are engineering gaps, not features that become operational simply by purchasing cloud accounts. Resolve the capabilities and controls required for your actual launch promise before opening ordering to the public.
@@ -52,7 +52,7 @@ These are engineering gaps, not features that become operational simply by purch
 
 ## Local Verification Record
 
-Run `node scripts/release-inventory.mjs` to regenerate `artifacts/release-inventory.json`. It records project paths, hashes, byte sizes, and text line counts, excluding secrets, dependencies, and build output. The inventory covers 255 files at this handoff; it is not a line-by-line semantic audit or a security certification.
+Run `node scripts/release-inventory.mjs` to regenerate `artifacts/release-inventory.json`. It records project paths, hashes, byte sizes, and text line counts. Review the inventory before sharing it.
 
 The release-hardening work uses an isolated `tamarin_test` PostgreSQL database, not the operator's production database. Local automated checks and their final results are recorded in the implementation handoff. Configured CI jobs are not evidence that remote CI or native store builds have passed.
 

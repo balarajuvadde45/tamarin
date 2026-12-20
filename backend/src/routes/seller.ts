@@ -17,7 +17,8 @@ import {
   requireAuth,
   requireSellerAccess,
 } from '../middleware/auth';
-import { transitionOrder } from '../lib/order-lifecycle';
+import { env } from '../lib/env';
+import { commissionRateFor, transitionOrder } from '../lib/order-lifecycle';
 import { getIo } from '../socket';
 import {
   defaultFulfillmentModes,
@@ -69,7 +70,9 @@ const nullableTrimmedString = z
 
 const imageUrlSchema = z.string().url().refine(value => {
   const url = new URL(value);
-  return url.protocol === 'https:' && !url.username && !url.password;
+  const localUpload = env.isDev && url.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '10.0.2.2'].includes(url.hostname) && url.pathname.startsWith('/media/');
+  return (url.protocol === 'https:' || localUpload) && !url.username && !url.password;
 }, 'Use a public HTTPS image URL without credentials');
 
 const productCreateSchema = z.object({
@@ -144,7 +147,7 @@ sellerRouter.get('/dashboard', async (req: AuthedRequest, res, next) => {
       return;
     }
 
-    const [products, orders, activeCount, revenueAgg] = await Promise.all([
+    const [products, orders, activeCount, revenueAgg, earned] = await Promise.all([
       prisma.product.count({ where: { vendorId: vendor.id } }),
       prisma.order.findMany({
         where: { vendorId: vendor.id },
@@ -178,6 +181,7 @@ sellerRouter.get('/dashboard', async (req: AuthedRequest, res, next) => {
         _sum: { grandTotal: true },
         _count: true,
       }),
+      prisma.sellerLedgerEntry.aggregate({ where: { vendorId: vendor.id, type: 'ORDER_EARNING' }, _sum: { amount: true } }),
     ]);
 
     res.json({
@@ -186,6 +190,7 @@ sellerRouter.get('/dashboard', async (req: AuthedRequest, res, next) => {
         productCount: products,
         totalOrders: revenueAgg._count,
         activeOrders: activeCount,
+        netEarnings: earned._sum.amount ?? 0,
         revenue: revenueAgg._sum.grandTotal ?? 0,
         rating: vendor.rating,
       },
@@ -421,7 +426,12 @@ sellerRouter.patch('/orders/:id/status', async (req: AuthedRequest, res, next) =
       cashCollected: z.boolean().optional(),
     }).parse(req.body);
     if (body.status === 'DELIVERED' && body.cashCollected !== true) {
-      res.status(400).json({ error: 'Confirm cash collection before marking delivery complete' }); return;
+      const order = await prisma.order.findFirst({
+        where: { id: String(req.params.id), vendorId: vendor.id }, select: { paymentMethod: true },
+      });
+      if (order?.paymentMethod === 'COD') {
+        res.status(400).json({ error: 'Confirm cash collection before marking delivery complete' }); return;
+      }
     }
     const order = await transitionOrder(
       { id: String(req.params.id), vendorId: vendor.id }, body.status,
@@ -458,6 +468,7 @@ sellerRouter.patch('/store', async (req: AuthedRequest, res, next) => {
       fssaiExpiry: z.coerce.date().nullable().optional(),
       bankAccountLast4: z.string().regex(/^\d{4}$/).nullable().optional(),
       fulfillmentModes: z.array(fulfillmentModeSchema).optional(),
+      serviceablePincodes: z.array(z.string().regex(/^\d{6}$/)).max(200).optional(),
       serviceRadiusKm: z.number().positive().optional(),
       gstInvoiceAvailable: z.boolean().optional(),
       acceptsWholesale: z.boolean().optional(),
@@ -475,7 +486,8 @@ sellerRouter.patch('/store', async (req: AuthedRequest, res, next) => {
     );
     const updated = await prisma.$transaction(async tx => {
       if (needsReview) await tx.sellerApplication.updateMany({
-        where: { vendorId: vendor.id }, data: { status: 'PENDING', reviewedAt: null, reviewedBy: null },
+        where: { vendorId: vendor.id }, data: { status: 'PENDING', reviewedAt: null, reviewedBy: null, adminNotes: null,
+          businessAddress: body.businessAddress, pincode: body.pincode, gstin: body.gstin, pan: body.pan, fssaiLicense: body.fssaiLicense },
       });
       return tx.vendor.update({
       where: { id: vendor.id },
@@ -514,6 +526,7 @@ sellerRouter.patch('/store', async (req: AuthedRequest, res, next) => {
           body.fulfillmentModes === undefined
             ? undefined
             : JSON.stringify(body.fulfillmentModes),
+        serviceablePincodesJson: body.serviceablePincodes && JSON.stringify([...new Set(body.serviceablePincodes)]),
         serviceRadiusKm: body.serviceRadiusKm,
         gstInvoiceAvailable: body.gstInvoiceAvailable,
         acceptsWholesale: body.acceptsWholesale,
@@ -552,7 +565,7 @@ sellerRouter.get('/earnings', async (req: AuthedRequest, res, next) => {
       currency: 'INR',
       totalEarnings: Math.round(total * 100) / 100,
       entryCount: agg._count.amount,
-      commissionRate: vendor.commissionRate > 0 ? vendor.commissionRate : 10,
+      commissionRate: commissionRateFor(vendor.commissionRate),
       entries: entries.map(e => ({
         id: e.id, type: e.type, amount: e.amount, note: e.note,
         orderId: e.orderId, createdAt: e.createdAt.toISOString(),

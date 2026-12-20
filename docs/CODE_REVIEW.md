@@ -2,6 +2,8 @@
 
 # Full-Project Code Review — 2026-11-14
 
+> This is a historical review. Several findings have since been addressed, including webhook parsing, refund tracking, payment status display and seller order handling. See [Release readiness](RELEASE_READINESS.md) for the current limits and remaining verification.
+
 Every tracked source file was read line-by-line (Flutter `lib/`, backend `backend/src/`, Prisma schema + migrations, tests, CI, deploy configs, docs, platform configs). Findings are consolidated from 12 per-area audits. Severity: **P0** = blocker, **P1** = major, **P2** = minor, **P3** = nit.
 
 ---

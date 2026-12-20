@@ -6,9 +6,22 @@ import 'package:tamarin/providers/auth_provider.dart';
 import 'package:tamarin/screens/auth/login_screen.dart';
 import 'package:tamarin/services/api_client.dart';
 import 'package:tamarin/services/socket_service.dart';
+import 'package:tamarin/widgets/marketplace_header.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  testWidgets('home categories fit a narrow phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: HubShowcase())),
+    );
+    expect(find.text('Wholesale'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [
     const Size(320, 568),
     const Size(390, 844),

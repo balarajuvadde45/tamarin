@@ -22,7 +22,7 @@ server {
     add_header Referrer-Policy strict-origin-when-cross-origin always;
     add_header X-Frame-Options DENY always;
     add_header Cache-Control $tamarin_cache_control always;
-    location /api/ {
+    location ~ ^/(?:api/|media/|payments/webhook$) {
         proxy_pass http://api:4000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

@@ -71,7 +71,7 @@ class MarketplaceHeader extends StatelessWidget {
                             ),
                           ),
                           const Text(
-                            'Local businesses / Food / Fashion / Wholesale',
+                            'Pickles / Cloud kitchens / Boutiques / Wholesale',
                             style: TextStyle(
                               fontSize: 11,
                               color: AppColors.textSecondary,
@@ -407,7 +407,7 @@ class HubShowcase extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Food / Pickles / Clothes / Wholesale',
+            'Pickles / Cloud kitchens / Boutiques / Wholesale',
             style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: 14),
@@ -416,13 +416,14 @@ class HubShowcase extends StatelessWidget {
               final cols = wide ? 4 : 2;
               return GridView.builder(
                 shrinkWrap: true,
+                padding: EdgeInsets.zero,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: CategoryTree.hubs.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: wide ? 1.35 : 1.0,
+                  mainAxisExtent: 92 + 6 * MediaQuery.textScalerOf(context).scale(16),
                 ),
                 itemBuilder: (context, i) {
                   final hub = CategoryTree.hubs[i];
@@ -465,18 +466,26 @@ class _HubCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: hub.color,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(hub.icon, size: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: hub.color,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(hub.icon, size: 24),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.primaryDark),
+                ],
               ),
               const SizedBox(height: 12),
               Text(
                 hub.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
@@ -495,28 +504,6 @@ class _HubCard extends StatelessWidget {
                   height: 1.3,
                 ),
               ),
-              const Spacer(),
-              if (hub.id == 'hub_clothes' || hub.id == 'hub_wholesale') ...[
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.secondaryLight,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    'Explore inside',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.secondary,
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         ),

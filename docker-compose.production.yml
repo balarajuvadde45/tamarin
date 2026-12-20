@@ -9,6 +9,10 @@ services:
       NODE_ENV: production
       PORT: "4000"
       TRUST_PROXY_HOPS: "1"
+      UPLOAD_DIR: /app/uploads
+      MEDIA_BASE_URL: https://${PUBLIC_HOST:?Set your public hostname}
+    volumes:
+      - seller_media:/app/uploads
     expose: ["4000"]
     read_only: true
     tmpfs: ["/tmp"]
@@ -31,3 +35,5 @@ services:
       - ./deploy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./build/web:/usr/share/nginx/html:ro
       - ${TLS_DIRECTORY:?Set absolute certificate directory}:/etc/nginx/tls:ro
+volumes:
+  seller_media:

@@ -312,7 +312,7 @@ buyerRouter.get('/notifications', async (req: AuthedRequest, res, next) => {
         message: n.payloadJson ? (JSON.parse(n.payloadJson) as { message?: string }).message ?? null : null,
         orderId: n.orderId, status: n.status, createdAt: n.createdAt.toISOString(),
       })),
-      page, hasMore: rows.length === 30, total: count,
+      page, hasMore: page * 30 < count, total: count,
     });
   } catch (e) { next(e); }
 });

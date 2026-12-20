@@ -144,7 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                'Search food, pickles, boutiques, FMCG...',
+                                'Search pickles, sweets, boutiques, FMCG...',
                                 style: TextStyle(
                                   color: AppColors.textHint,
                                   fontSize: 14,
@@ -361,7 +361,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: EdgeInsets.fromLTRB(pad, 24, pad, 0),
                       child: SectionHeader(
                         title: 'What do you need?',
-                        subtitle: 'Food, pickles, fashion, wholesale and more',
+                        subtitle: 'Pickles, sweets, fashion, wholesale and more',
                         actionLabel: 'See all',
                         onAction: () => context.push('/categories'),
                       ),

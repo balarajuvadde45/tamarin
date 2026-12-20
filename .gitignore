@@ -55,4 +55,5 @@ backend/.env
 config/release.json
 .env.production
 .env.production.local
+/.local-preview/
 /artifacts/

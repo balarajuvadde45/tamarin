@@ -1,7 +1,7 @@
 /**
  * LOCAL DEV ONLY — creates demo seller/vendor/products/buyer/admin accounts
  * for UI/UX walkthrough testing against an isolated local database.
- * NEVER run against production. Delete or leave untracked after use.
+ * The preview launcher runs this once against its dedicated local database.
  */
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
@@ -13,36 +13,47 @@ const future = (days: number) => new Date(Date.now() + days * 86400000);
 const past = (days: number) => new Date(Date.now() - days * 86400000);
 
 async function main() {
+  const database = new URL(process.env.DATABASE_URL ?? '');
+  if (process.env.NODE_ENV === 'production' || !['localhost', '127.0.0.1'].includes(database.hostname) ||
+      database.pathname !== '/tamarin_preview') throw new Error('Demo seed requires the local tamarin_preview database');
+  const demoPassword = process.env.LOCAL_DEMO_PASSWORD;
+  if (!demoPassword || demoPassword.length < 16) throw new Error('Supply a local demo password of at least 16 characters');
   // ---- Users ----
   const admin = await prisma.user.upsert({
     where: { email: 'admin@tamarin.local' },
     update: {},
-    create: { name: 'Tamarin Admin', email: 'admin@tamarin.local', phone: '+91 9000000001', passwordHash: hash('Admin#Tamarin2026'), role: 'ADMIN' },
+    create: { name: 'Tamarin Admin', email: 'admin@tamarin.local', phone: '+91 9000000001', passwordHash: hash(demoPassword), role: 'ADMIN' },
   });
   const seller = await prisma.user.upsert({
     where: { email: 'seller@tamarin.test' },
     update: {},
-    create: { name: 'Lakshmi Rao', email: 'seller@tamarin.test', phone: '+91 9000000002', passwordHash: hash('Seller#Tamarin2026'), role: 'SELLER' },
+    create: { name: 'Lakshmi Rao', email: 'seller@tamarin.test', phone: '+91 9000000002', passwordHash: hash(demoPassword), role: 'SELLER' },
   });
   const seller2 = await prisma.user.upsert({
     where: { email: 'boutique@tamarin.test' },
     update: {},
-    create: { name: 'Meena Reddy', email: 'boutique@tamarin.test', phone: '+91 9000000004', passwordHash: hash('Seller#Tamarin2026'), role: 'SELLER' },
+    create: { name: 'Meena Reddy', email: 'boutique@tamarin.test', phone: '+91 9000000004', passwordHash: hash(demoPassword), role: 'SELLER' },
   });
   const seller3 = await prisma.user.upsert({
     where: { email: 'fmcg@tamarin.test' },
     update: {},
-    create: { name: 'Ravi Kumar', email: 'fmcg@tamarin.test', phone: '+91 9000000005', passwordHash: hash('Seller#Tamarin2026'), role: 'SELLER' },
+    create: { name: 'Ravi Kumar', email: 'fmcg@tamarin.test', phone: '+91 9000000005', passwordHash: hash(demoPassword), role: 'SELLER' },
   });
   const seller4 = await prisma.user.upsert({
     where: { email: 'kitchen@tamarin.test' },
     update: {},
-    create: { name: 'Chef Anand', email: 'kitchen@tamarin.test', phone: '+91 9000000006', passwordHash: hash('Seller#Tamarin2026'), role: 'SELLER' },
+    create: { name: 'Chef Anand', email: 'kitchen@tamarin.test', phone: '+91 9000000006', passwordHash: hash(demoPassword), role: 'SELLER' },
   });
-  await prisma.user.upsert({
+  const buyer = await prisma.user.upsert({
     where: { email: 'buyer@tamarin.test' },
     update: {},
-    create: { name: 'Priya Sharma', email: 'buyer@tamarin.test', phone: '+91 9000000003', passwordHash: hash('Buyer#Tamarin2026'), role: 'CUSTOMER' },
+    create: { name: 'Priya Sharma', email: 'buyer@tamarin.test', phone: '+91 9000000003', passwordHash: hash(demoPassword), role: 'CUSTOMER' },
+  });
+
+  await prisma.address.upsert({
+    where: { id: 'tamarin-preview-delivery-address' }, update: {},
+    create: { id: 'tamarin-preview-delivery-address', userId: buyer.id, label: 'Home', fullAddress: '14 Market Street',
+      area: 'Madhapur', city: 'Hyderabad', pincode: '500081', isDefault: true },
   });
 
   // ---- Vendors ----
@@ -60,7 +71,7 @@ async function main() {
       serviceablePincodesJson: '["500081","500082","500084","500034","500016"]',
       categoriesJson: '["cat_pickle","cat_sweets","cat_food"]', gstInvoiceAvailable: true, acceptsWholesale: true,
       isApproved: true, isOpen: true, rating: 4.6, reviewCount: 128, orderCount: 340, minOrder: 149,
-      deliveryTimeMins: 45, offerText: 'Free delivery over ₹499',
+      deliveryTimeMins: 45, offerText: 'Free delivery on ₹199 or more',
     },
   });
   const boutique = await prisma.vendor.upsert({
@@ -84,7 +95,7 @@ async function main() {
     create: {
       ownerId: seller3.id, name: 'Sri Sai FMCG Distribution', type: 'FMCG_DISTRIBUTOR',
       tagline: 'Wholesale case packs for retailers', description: 'Authorised FMCG distributor supplying grocery, oils and home-care case packs to retailers at wholesale slab pricing with GST invoices.',
-      imageUrl: img('1585032226651-759b368d7246'), coverUrl: img('1607349913338-5ee6c7617d54'),
+      imageUrl: img('1585032226651-759b368d7246'), coverUrl: img('1578916171728-46686eac8d58'),
       area: 'Begumpet', city: 'Hyderabad', businessAddress: 'Shop 4, CGO Complex, Begumpet', pincode: '500016',
       premisesType: 'WAREHOUSE', supportPhone: '+91 9000000005', supportEmail: 'fmcg@tamarin.test',
       gstin: '36JKLMN9012P1Z9', pan: 'JKLMN9012P', kycStatus: 'VERIFIED', bankAccountLast4: '1120', bankVerified: true,
@@ -109,10 +120,8 @@ async function main() {
     },
   });
 
-  // ---- Products (fresh each run for this demo set) ----
-  for (const v of [food, boutique, fmcg, kitchen]) {
-    await prisma.product.deleteMany({ where: { vendorId: v.id } });
-  }
+  // Preserve listings and order history when the preview is restarted.
+  if (await prisma.product.count({ where: { vendorId: { in: [food.id, boutique.id, fmcg.id, kitchen.id] } } })) return;
   await prisma.product.createMany({
     data: [
       // Pickles — full compliance fields

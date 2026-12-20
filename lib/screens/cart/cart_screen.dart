@@ -35,7 +35,7 @@ class _CartScreenState extends State<CartScreen> {
         body: EmptyState(
           icon: Icons.shopping_bag_outlined,
           title: 'Your cart is empty',
-          subtitle: 'Browse homemade food, pickles & more',
+          subtitle: 'Browse homemade pickles, sweets & more',
           actionLabel: 'Explore',
           onAction: () => context.go('/home'),
         ),

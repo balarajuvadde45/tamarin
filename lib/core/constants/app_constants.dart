@@ -4,7 +4,7 @@ class AppConstants {
   static const String appName = 'Tamarin';
   static const String partnerAppName = 'Tamarin Partner';
   static const String appTagline =
-      'Local food, pickles, boutiques and wholesale';
+      'Pickles, homemade sweets, cloud kitchens & boutiques';
   static const String currency = '₹';
   static const String defaultCity = 'Hyderabad';
   static const String defaultArea = 'Madhapur';

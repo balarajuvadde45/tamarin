@@ -1,19 +1,21 @@
 # Tamarin
 
-Tamarin is a marketplace for local food businesses, pickle and sweet makers, cloud kitchens, boutiques, and wholesale FMCG distributors. This repository is the **customer app**. The seller experience ships separately in `../Nestly_Seller` (**Tamarin Partner** — onboarding, storefront, products, orders, admin console). Both apps share one Express/PostgreSQL backend: `backend/` in this repository.
+Tamarin is a marketplace for **homemade pickle businesses, sweet & snack makers, cloud kitchens, boutiques, and wholesale FMCG distributors** — local sellers, not restaurants. This repository is the **customer app**. The seller experience ships separately in `../tamarin_seller` (**Tamarin Partner** — onboarding, storefront, products, orders, admin console). Both apps share one Express/PostgreSQL backend: `backend/` in this repository.
 
 | App | Repo | Package / bundle id |
 | --- | --- | --- |
 | **Tamarin** (customer shop) | this repo (`lib/main.dart`) | `in.tamarin.app` |
-| **Tamarin Partner** (seller app) | `../Nestly_Seller` (`lib/main.dart`) | `in.tamarin.partner` |
+| **Tamarin Partner** (seller app) | `../tamarin_seller` (`lib/main.dart`) | `in.tamarin.partner` |
 
 ## Current Transaction Scope
 
 Customers browse approved sellers, save favourites, manage addresses, and place single-seller orders (cash on delivery, plus online payments via Razorpay Payment Links when configured). Checkout validates prices, availability, stock, minimum quantities, case packs, and local serviceability on the server; online payments are confirmed by a signed provider webhook with automatic refunds and reconciliation. Sellers manage their storefront, products, and order status in the Partner app; administrators review business applications there too.
 
-**This repository has release hardening, not a certification of production readiness.** The remaining owner work — payment, SMS, push, logistics and AWS setup — is documented step by step in [INTEGRATIONS.md](INTEGRATIONS.md) and [awshosting.md](awshosting.md). Current delivery is restricted to the seller's city and exact pincode.
+**This repository has release hardening, not a certification of production readiness.** The remaining owner work — payment, SMS, push, logistics and AWS setup — is documented step by step in [INTEGRATIONS.md](INTEGRATIONS.md) and [awshosting.md](awshosting.md). Delivery follows the seller’s city and configured pincodes, with the store pincode as the default.
 
 ## Start Here
+
+[Run the customer and Partner apps locally](SETUP.md#local-preview-on-windows).
 
 - [Integrations you must do (owner checklist)](INTEGRATIONS.md)
 - [AWS hosting, step by step](awshosting.md)
@@ -38,6 +40,6 @@ Customers browse approved sellers, save favourites, manage addresses, and place 
 | `.github/workflows/` | Automated checks and platform compile jobs |
 | `tool/`, `assets/brand/` | Reproducible launcher artwork |
 
-Seeds create reference categories only. There are no bundled customer or seller credentials, fixed verification codes, synthetic orders, or simulated courier updates. Existing databases are never automatically cleaned of historical sample records; audit them separately before importing data into production.
+The standard seed creates reference categories only. The separate Windows preview creates sample stores and accounts in a dedicated local database and generates its own password. Use sample information there. Audit existing data before importing it into production.
 
-Store identifiers: customer `in.tamarin.app` (this repo), partner `in.tamarin.partner` (`Nestly_Seller`). Confirm domain ownership before creating store listings; published identifiers are not casual configuration changes.
+Store identifiers: customer `in.tamarin.app` (this repo), partner `in.tamarin.partner` (`tamarin_seller`). Confirm domain ownership before creating store listings; published identifiers are not casual configuration changes.

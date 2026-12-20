@@ -10,6 +10,10 @@ import '../models/vendor.dart';
 
 IconData iconFromKey(String? key) {
   switch (key) {
+    case 'soup_kitchen':
+      return Icons.soup_kitchen_rounded;
+    case 'calendar_month':
+      return Icons.calendar_month_rounded;
     case 'restaurant_menu':
       return Icons.restaurant_menu_rounded;
     case 'storefront':
@@ -533,7 +537,9 @@ Order orderFromJson(Map<String, dynamic> j) {
     grandTotal: (j['grandTotal'] as num?)?.toDouble() ?? 0,
     paymentMethod: j['paymentMethod'] as String? ?? 'COD',
     paymentStatus: j['paymentStatus'] as String? ?? 'PENDING',
+    refundAmount: (j['refundAmount'] as num?)?.toDouble(),
     paymentUrl: j['paymentUrl'] as String?,
+    invoiceNumber: j['invoiceNumber'] as String?,
     deliveryPartner: j['deliveryPartner'] as String?,
     estimatedDelivery: DateTime.tryParse(
       j['estimatedDelivery'] as String? ?? '',

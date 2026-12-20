@@ -90,7 +90,18 @@ class ApiClient {
 
   Map<String, dynamic> _decode(http.Response res) {
     Map<String, dynamic> json = {};
-    if (res.body.isNotEmpty) {
+    if (res.body.trim().isEmpty) {
+      // 304-style responses carry no body. Live catalog data must never be
+      // served that way (etag is disabled server-side); treat any that slip
+      // through as a refresh so callers retry instead of showing nothing.
+      if (res.statusCode == 304) {
+        throw ApiException(
+          res.statusCode,
+          'Data is being refreshed. Please try again in a moment.',
+        );
+      }
+      json = <String, dynamic>{};
+    } else {
       try {
         final decoded = jsonDecode(res.body);
         if (decoded is Map<String, dynamic>) {

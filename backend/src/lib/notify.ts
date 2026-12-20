@@ -3,8 +3,7 @@ import { Prisma } from '@prisma/client';
 /**
  * Durable notification queue. Rows are written inside the same transaction as
  * the state change they belong to, so a crash cannot lose a notification.
- * Dispatch (FCM push, transactional email) runs from a worker once channel
- * credentials are configured; until then entries stay pending and are safe.
+ * The buyer inbox reads in-app messages directly from the committed rows.
  */
 export type NotificationTemplate =
   | 'ORDER_PLACED'
@@ -27,10 +26,6 @@ const CUSTOMER_MESSAGE: Record<NotificationTemplate, string> = {
   PAYMENT_FAILED: 'Payment failed for your order',
 };
 
-export function customerMessage(template: NotificationTemplate): string {
-  return CUSTOMER_MESSAGE[template];
-}
-
 type Client = Prisma.TransactionClient | typeof import('./prisma').prisma;
 
 export async function queueNotification(
@@ -42,7 +37,9 @@ export async function queueNotification(
     data: {
       userId: input.userId,
       orderId: input.orderId ?? null,
-      channel: 'PUSH',
+      channel: 'IN_APP',
+      status: 'SENT',
+      sentAt: new Date(),
       template: input.template,
       payloadJson: JSON.stringify({ message: CUSTOMER_MESSAGE[input.template], ...(input.payload ?? {}) }),
     },

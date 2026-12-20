@@ -697,7 +697,7 @@ class _ReviewsSectionState extends State<_ReviewsSection> {
         ),
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
     try {
       await context.read<ApiClient>().post(
             '/api/reviews/product/${widget.productId}',

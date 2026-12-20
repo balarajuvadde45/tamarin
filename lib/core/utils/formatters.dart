@@ -45,11 +45,11 @@ class Formatters {
     if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
     if (diff.inHours < 24) return '${diff.inHours}h ago';
     if (diff.inDays < 7) return '${diff.inDays}d ago';
-    return DateFormat('dd MMM yyyy').format(dt);
+    return DateFormat('dd MMM yyyy').format(dt.toLocal());
   }
 
   static String dateTime(DateTime dt) {
-    return DateFormat('dd MMM yyyy, hh:mm a').format(dt);
+    return DateFormat('dd MMM yyyy, hh:mm a').format(dt.toLocal());
   }
 
   static String discountPercent(double mrp, double price) {

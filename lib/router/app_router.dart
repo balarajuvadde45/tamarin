@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
+import '../providers/order_provider.dart';
+import '../widgets/empty_state.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/cart/cart_screen.dart';
 import '../screens/category/category_screen.dart';
@@ -48,7 +52,7 @@ GoRouter createAppRouter() {
           GoRoute(
             path: '/orders',
             pageBuilder: (context, state) =>
-                const NoTransitionPage(child: OrdersScreen()),
+                const NoTransitionPage(child: _OrderAccess(OrdersScreen())),
           ),
           GoRoute(
             path: '/profile',
@@ -89,17 +93,22 @@ GoRouter createAppRouter() {
       GoRoute(
         path: '/order/:id',
         builder: (context, state) =>
-            OrderDetailScreen(orderId: state.pathParameters['id']!),
+            _OrderAccess(OrderDetailScreen(orderId: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/order-success/:id',
+        redirect: (context, state) {
+          final id = state.pathParameters['id']!;
+          final order = context.read<OrderProvider>().getById(id);
+          return order?.isActive == true ? null : '/order/$id';
+        },
         builder: (context, state) =>
-            OrderSuccessScreen(orderId: state.pathParameters['id']!),
+            _OrderAccess(OrderSuccessScreen(orderId: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/track/:id',
         builder: (context, state) =>
-            LiveTrackingScreen(orderId: state.pathParameters['id']!),
+            _OrderAccess(LiveTrackingScreen(orderId: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/login',
@@ -149,4 +158,28 @@ GoRouter createAppRouter() {
       ),
     ),
   );
+}
+
+class _OrderAccess extends StatelessWidget {
+  const _OrderAccess(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    if (auth.restoring) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (auth.isLoggedIn) return child;
+    final path = GoRouterState.of(context).uri.path;
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Orders')),
+      body: EmptyState(
+        icon: Icons.receipt_long_outlined,
+        title: 'Sign in to view your orders',
+        actionLabel: 'Sign in',
+        onAction: () => context.push(Uri(path: '/login', queryParameters: {'next': path}).toString()),
+      ),
+    );
+  }
 }

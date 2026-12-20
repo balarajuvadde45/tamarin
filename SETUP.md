@@ -1,5 +1,41 @@
 # Local Setup
 
+## Local preview on Windows
+
+Keep the customer and Partner repositories in sibling directories named `tamarin` and `tamarin_seller`. Install PostgreSQL, Node.js and Flutter. From the customer repository, build each app and start the preview.
+
+```powershell
+Push-Location backend
+npm ci
+npm run db:generate
+npm run build
+Pop-Location
+flutter pub get
+flutter build web --release --no-web-resources-cdn
+Push-Location ..\tamarin_seller
+flutter pub get
+flutter build web --release --no-web-resources-cdn
+Pop-Location
+powershell -NoProfile -File .\scripts\local-preview.ps1
+```
+
+Open [the shop](http://127.0.0.1:8080/) or [Partner](http://127.0.0.1:8081/). Use email sign-in with `buyer@tamarin.test`, `seller@tamarin.test` or `admin@tamarin.local`. Read the generated password from `.local-preview/demo-password.txt`. The buyer has a Hyderabad delivery address, and the local catalog includes four sample stores. Orders, uploads and changes persist between restarts.
+
+After a reboot, run only `powershell -NoProfile -File .\scripts\local-preview.ps1` from the customer repository. The launcher reuses the existing data and password. Rebuild the relevant app or API after source changes.
+
+### Try a sample order
+
+1. Sign in to the shop as the buyer. Search for Avakaya Mango Pickle and add one jar. Review the delivery address and place a cash order.
+2. Open Partner in another tab. Sign in as the seller, open Orders and confirm the order. Mark it preparing, out for delivery and delivered. Confirm cash collection only for the simulated order.
+3. In the shop, open My Orders and refresh. The receipt should show payment and an invoice number. The bell opens recent order updates. You can also cancel a new order before the seller confirms it.
+4. Use the administrator account in Partner to view seller applications. The sample shops are already approved, so the inbox can be empty.
+
+Use only sample information. The preview stores changes locally, fetches sample photos over the internet and disables SMS and online payments. Reloading a browser tab requires signing in again.
+
+The launcher uses ports 4000 for the API, 55437 for its private PostgreSQL instance, and 8080 and 8081 for the apps. Run `powershell -NoProfile -File .\scripts\local-preview.ps1 -Stop` to stop the services. Keep the launcher in a separate PowerShell process as shown so preview settings stay out of your current shell. Pass `-PgBin` for a custom PostgreSQL installation. Public releases require separate operator configuration as described in [DEPLOY.md](DEPLOY.md).
+
+To build a debug APK for the Android emulator, run `flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:4000` from each app directory. Keep the preview running while using the apps.
+
 ## Prerequisites
 
 Use Node.js 22, npm, PostgreSQL, and Flutter 3.47.2 (the current CI pin). Install Android Studio/SDK for Android. iOS compilation and signing require macOS and Xcode. Run `flutter doctor -v` before native builds.

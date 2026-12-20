@@ -1,8 +1,9 @@
 import { OrderStatus, Prisma } from '@prisma/client';
+import { logger } from './logger';
 import { env } from './env';
 import { prisma } from './prisma';
 import { queueNotification, type NotificationTemplate } from './notify';
-import { fetchLink, refundPayment } from './payments';
+import { fetchLink, fetchRefund, refundPayment } from './payments';
 
 export const orderInclude = {
   items: true, events: { orderBy: { createdAt: 'asc' as const } }, vendor: true, address: true,
@@ -35,7 +36,12 @@ export function commissionRateFor(vendorCommissionRate: number): number {
 export async function transitionOrder(
   where: Prisma.OrderWhereInput, status: OrderStatus, message: string, customer = false,
 ) {
-  const settled = await prisma.$transaction(async tx => {
+  return prisma.$transaction(tx => transitionInTransaction(tx, where, status, message, customer));
+}
+
+async function transitionInTransaction(
+  tx: Prisma.TransactionClient, where: Prisma.OrderWhereInput, status: OrderStatus, message: string, customer = false,
+) {
     const order = await tx.order.findFirst({ where, include: { items: true, vendor: true } });
     if (!order) throw Object.assign(new Error('Order not found'), { status: 404 });
     if (!canTransition(order.status, status) || (customer && order.status !== 'PLACED')) {
@@ -60,7 +66,7 @@ export async function transitionOrder(
     }
 
     const result = await tx.order.updateMany({
-      where: { id: order.id, status: order.status },
+      where: { id: order.id, status: order.status, paymentStatus: order.paymentStatus },
       data: {
         status,
         ...(paymentStatus ? { paymentStatus } : {}),
@@ -72,6 +78,12 @@ export async function transitionOrder(
     if (result.count !== 1) throw Object.assign(new Error('Order changed. Refresh and try again.'), { status: 409 });
 
     if (status === 'CANCELLED') {
+      if (order.paymentStatus === 'PAID' && order.paymentProviderRef) {
+        await tx.paymentRefund.upsert({
+          where: { paymentId: order.paymentProviderRef }, update: {},
+          create: { paymentId: order.paymentProviderRef, orderId: order.id, amountPaise: Math.round(order.grandTotal * 100) },
+        });
+      }
       for (const item of order.items) {
         await tx.product.updateMany({
           where: { id: item.productId, stockQuantity: { not: null } },
@@ -111,47 +123,96 @@ export async function transitionOrder(
       userId: order.customerId, orderId: order.id, template: TEMPLATE_BY_STATUS[status] ?? 'ORDER_PLACED',
     });
     return tx.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude });
-  });
 
-  return settled;
 }
 
-/**
- * Executes pending refunds for cancelled orders that were paid online. The
- * provider call runs outside any transaction; `paymentStatus` only flips to
- * REFUNDED after the provider accepts, and failures are retried by the sweep.
- */
-export async function processRefundDueOrders(): Promise<number> {
-  const due = await prisma.order.findMany({
-    where: { paymentStatus: 'REFUND_DUE', paymentProviderRef: { not: null }, refundAmount: { not: null } },
-    select: { id: true, paymentProviderRef: true, refundAmount: true },
-    take: 10,
+export async function recordCapture(orderId: string, linkId: string, paymentId: string, amountPaise: number) {
+  if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) throw new Error('Invalid captured amount');
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+    const order = await tx.order.findUnique({ where: { id: orderId } });
+    if (!order || order.paymentMethod === 'COD') throw new Error('Unknown online order');
+    if (order.paymentProviderRef === paymentId && ['PAID', 'REFUND_DUE', 'REFUNDED'].includes(order.paymentStatus)) return;
+    const bound = order.paymentLinkId === linkId;
+    const payable = order.status === 'PLACED' && ['PENDING', 'FAILED'].includes(order.paymentStatus);
+    // The signed callback can arrive while the link creation request is still in flight.
+    // Let the provider retry after the link is bound or the order is cancelled.
+    if (payable && !order.paymentLinkId) throw new Error('Payment link binding is pending');
+    const refund = await tx.paymentRefund.findUnique({ where: { paymentId } });
+    if (refund) {
+      // A capture already queued for refund must never fund fulfillment on a replay.
+      if (bound && payable) {
+        await transitionInTransaction(tx, { id: orderId }, 'CANCELLED', 'Payment already submitted for refund');
+        await tx.order.update({ where: { id: orderId }, data: {
+          paymentStatus: refund.processed ? 'REFUNDED' : 'REFUND_DUE', paymentProvider: 'razorpay',
+          paymentProviderRef: paymentId, refundAmount: refund.amountPaise / 100,
+        } });
+      }
+      return;
+    }
+    if (bound && payable && Math.round(order.grandTotal * 100) === amountPaise) {
+      await tx.order.update({ where: { id: orderId }, data: {
+        paymentStatus: 'PAID', paidAt: new Date(), paymentProvider: 'razorpay', paymentProviderRef: paymentId,
+      } });
+      await queueNotification(tx, { userId: order.customerId, orderId, template: 'PAYMENT_RECEIVED' });
+      return true;
+    }
+    await tx.paymentRefund.upsert({ where: { paymentId }, update: {}, create: { paymentId, orderId, amountPaise } });
+    if (bound && payable) await transitionInTransaction(tx, { id: orderId }, 'CANCELLED', 'Incorrect payment amount received');
+    if ((bound && payable) || (order.status === 'CANCELLED' && !order.paymentProviderRef)) {
+      await tx.order.update({ where: { id: orderId }, data: {
+        paymentStatus: 'REFUND_DUE', paymentProvider: 'razorpay', paymentProviderRef: paymentId, refundAmount: amountPaise / 100,
+      } });
+    }
   });
-  let refunded = 0;
-  for (const order of due) {
+}
+
+export async function completeRefund(paymentId: string, refundId: string, amount: number) {
+  await prisma.$transaction(async tx => {
+    const result = await tx.paymentRefund.updateMany({
+      where: { paymentId, amountPaise: amount, OR: [{ providerRefundId: null }, { providerRefundId: refundId }] },
+      data: { processed: true, providerRefundId: refundId },
+    });
+    if (result.count) await tx.order.updateMany({
+      where: { paymentProviderRef: paymentId, paymentStatus: 'REFUND_DUE' }, data: { paymentStatus: 'REFUNDED' },
+    });
+  });
+}
+
+export async function processRefundDueOrders(): Promise<number> {
+  const due = await prisma.paymentRefund.findMany({
+    where: { processed: false }, orderBy: { updatedAt: 'asc' }, take: 10,
+  });
+  let processed = 0;
+  for (const row of due) {
     try {
-      await refundPayment(order.paymentProviderRef!, Math.round((order.refundAmount ?? 0) * 100));
-      await prisma.order.updateMany({
-        where: { id: order.id, paymentStatus: 'REFUND_DUE' },
-        data: { paymentStatus: 'REFUNDED' },
-      });
-      refunded += 1;
-    } catch {
-      // Retried on the next sweep; a repeated failure should page the operator.
+      const refund = row.providerRefundId
+        ? await fetchRefund(row.paymentId, row.providerRefundId)
+        : await refundPayment(row.paymentId, row.amountPaise);
+      if (refund.status === 'processed') {
+        await completeRefund(row.paymentId, refund.id, row.amountPaise);
+        processed++;
+      } else {
+        await prisma.paymentRefund.updateMany({ where: { paymentId: row.paymentId, processed: false },
+          data: { providerRefundId: refund.id, updatedAt: new Date() } });
+        if (refund.status === 'failed') logger.error({ refundId: refund.id }, 'Provider refund failed; operator action required');
+      }
+    } catch (err) {
+      await prisma.paymentRefund.updateMany({ where: { paymentId: row.paymentId, processed: false }, data: { updatedAt: new Date() } });
+      logger.error({ err, paymentId: row.paymentId }, 'Refund reconciliation failed');
     }
   }
-  return refunded;
+  return processed;
 }
 
 /**
  * Online orders left unpaid for 30 minutes are cancelled and their reserved
- * stock restored. Called opportunistically on order listings; a dedicated
- * worker queue can take this over later.
+ * stock restored by the scheduled API worker.
  */
 export async function expireStaleOnlineOrders(): Promise<number> {
   const stale = await prisma.order.findMany({
     where: {
-      status: 'PLACED', paymentStatus: 'PENDING', paymentMethod: { not: 'COD' },
+      status: 'PLACED', paymentStatus: { in: ['PENDING', 'FAILED'] }, paymentMethod: { not: 'COD' },
       placedAt: { lt: new Date(Date.now() - 30 * 60 * 1000) },
     },
     include: { items: true },
@@ -166,20 +227,11 @@ export async function expireStaleOnlineOrders(): Promise<number> {
     if (order.paymentLinkId) {
       try {
         const link = await fetchLink(order.paymentLinkId);
-        const paidPayment = link.payments?.find(p => p.status === 'captured' || p.status === 'authorized');
-        if (link.status === 'paid' || paidPayment) {
-          await prisma.order.updateMany({
-            where: { id: order.id, status: 'PLACED', paymentStatus: 'PENDING' },
-            data: {
-              paymentStatus: 'PAID', paidAt: new Date(),
-              paymentProvider: 'razorpay', paymentProviderRef: paidPayment?.id ?? order.paymentLinkId,
-            },
-          });
-          await prisma.orderEvent.create({ data: { orderId: order.id, status: 'PLACED', message: 'Payment confirmed via provider reconciliation' } });
-          await queueNotification(prisma, { userId: order.customerId, orderId: order.id, template: 'PAYMENT_RECEIVED' });
-          count += 1;
-          continue;
+        const captured = link.payments?.filter(p => p.status === 'captured') ?? [];
+        for (const payment of captured) {
+          await recordCapture(order.id, order.paymentLinkId, payment.payment_id, payment.amount);
         }
+        if (link.status === 'paid' || captured.length) continue;
       } catch {
         continue; // provider unreachable — retry this order on the next sweep
       }
@@ -187,7 +239,7 @@ export async function expireStaleOnlineOrders(): Promise<number> {
     try {
       await prisma.$transaction(async tx => {
         const result = await tx.order.updateMany({
-          where: { id: order.id, status: 'PLACED', paymentStatus: 'PENDING' },
+          where: { id: order.id, status: 'PLACED', paymentStatus: { in: ['PENDING', 'FAILED'] } },
           data: { status: 'CANCELLED', paymentStatus: 'CANCELLED' },
         });
         if (result.count !== 1) return;

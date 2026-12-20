@@ -37,6 +37,13 @@ export function createApp(): Express {
   // first proxy hop for correct client IPs (rate limiting, logging).
   app.set('trust proxy', env.trustProxyHops);
   app.disable('x-powered-by');
+  // Live marketplace data: conditional GETs (304 + empty body) would make the
+  // Flutter client decode an empty payload, so serve fresh 200s always.
+  app.set('etag', false);
+  app.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
 
   app.use(
     helmet({

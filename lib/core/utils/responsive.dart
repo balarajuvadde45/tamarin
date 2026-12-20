@@ -59,11 +59,21 @@ class Responsive {
     required Widget child,
     double maxWidth = AppConstants.maxContentWidth,
   }) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: child,
-      ),
+    // Clamp to the space actually available (rail + window edges included)
+    // so content never spills past the right edge on smaller desktops.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth;
+        final effective = available.isFinite && available < maxWidth
+            ? available
+            : maxWidth;
+        return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: effective),
+            child: child,
+          ),
+        );
+      },
     );
   }
 

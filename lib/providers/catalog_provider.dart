@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'location_provider.dart';
 import '../models/banner_item.dart';
 import '../models/category.dart';
 import '../models/product.dart';
@@ -9,7 +10,26 @@ import '../services/api_mappers.dart';
 
 /// Catalog and search results from the Tamarin API.
 class CatalogProvider extends ChangeNotifier {
-  CatalogProvider(this._api);
+  CatalogProvider(this._api, this._location) {
+    _location.addListener(_areaChanged);
+  }
+
+  final LocationProvider _location;
+  int _homeRequest = 0;
+
+  Map<String, String> get _area => {
+    'city': _location.location.city,
+    if (_location.location.pincode.isNotEmpty) 'pincode': _location.location.pincode,
+  };
+
+  void _areaChanged() {
+    _clearCatalog();
+    _searchDebounce?.cancel();
+    _searchSeq++;
+    _useServerSearch = false;
+    if (_searchQuery.trim().isNotEmpty) _runServerSearch(_searchQuery.trim());
+    loadHome();
+  }
 
   final ApiClient _api;
 
@@ -60,19 +80,19 @@ class CatalogProvider extends ChangeNotifier {
   List<Product> get bestsellers => List.unmodifiable(_bestsellers);
 
   Future<void> loadHome() async {
+    final request = ++_homeRequest;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      final online = await _api.healthCheck();
-      if (!online) {
-        _loadedFromApi = false;
-        _error = 'Unable to load shops right now. Please try again shortly.';
-        _clearCatalog();
-        return;
-      }
-
-      final res = await _api.get('/api/catalog/home');
+      final area = _area;
+      final results = await Future.wait([
+        _api.get('/api/catalog/home', query: area),
+        _api.get('/api/catalog/products', query: area),
+      ]);
+      if (request != _homeRequest) return;
+      final res = results[0];
+      final productsRes = results[1];
       _categories = (res['categories'] as List? ?? [])
           .map((e) => categoryFromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
@@ -92,7 +112,6 @@ class CatalogProvider extends ChangeNotifier {
           .map((e) => vendorFromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
 
-      final productsRes = await _api.get('/api/catalog/products');
       _products = (productsRes['products'] as List? ?? [])
           .map((e) => productFromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
@@ -115,12 +134,15 @@ class CatalogProvider extends ChangeNotifier {
 
       _loadedFromApi = true;
     } catch (e) {
+      if (request != _homeRequest) return;
       _error = e.toString();
       _loadedFromApi = false;
       _clearCatalog();
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (request == _homeRequest) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -199,7 +221,7 @@ class CatalogProvider extends ChangeNotifier {
     try {
       final res = await _api.get(
         '/api/catalog/search',
-        query: {'q': q, if (_vegOnly) 'vegOnly': 'true', 'limit': '32'},
+        query: {..._area, 'q': q, if (_vegOnly) 'vegOnly': 'true', 'limit': '32'},
       );
       if (seq != _searchSeq || q != _searchQuery.trim()) return;
 
@@ -231,6 +253,7 @@ class CatalogProvider extends ChangeNotifier {
         }
       }
     } catch (_) {
+      if (seq != _searchSeq) return;
       // Keep local filtered results if server search fails
       _useServerSearch = false;
       _lastSearchMs = sw.elapsedMilliseconds;
@@ -388,6 +411,9 @@ class CatalogProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _homeRequest++;
+    _searchSeq++;
+    _location.removeListener(_areaChanged);
     _searchDebounce?.cancel();
     super.dispose();
   }

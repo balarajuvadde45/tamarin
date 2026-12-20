@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../core/theme/app_colors.dart';
 import '../core/utils/formatters.dart';
 import '../models/vendor.dart';
+import 'hover_lift.dart';
 import 'app_network_image.dart';
 import 'rating_chip.dart';
 
@@ -14,8 +15,7 @@ class VendorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (horizontal) return _horizontal(context);
-    return _vertical(context);
+    return HoverLift(child: horizontal ? _horizontal(context) : _vertical(context));
   }
 
   Widget _vertical(BuildContext context) {

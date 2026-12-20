@@ -16,6 +16,8 @@ class OrderProvider extends ChangeNotifier {
   final ApiClient _api;
   final SocketService _socket;
   final List<Order> _orders = [];
+  int _page = 0;
+  bool hasMore = false;
   bool _loading = false;
   String? _error;
 
@@ -25,7 +27,10 @@ class OrderProvider extends ChangeNotifier {
   bool get loading => _loading;
   String? get error => _error;
 
-  Future<void> loadOrders() async {
+  Future<void> loadOrders({bool more = false}) async {
+    if (_loading || (more && !hasMore)) return;
+    final token = _api.token;
+    final page = more ? _page + 1 : 1;
     if (_api.token == null) {
       _orders.clear();
       notifyListeners();
@@ -35,13 +40,16 @@ class OrderProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final res = await _api.get('/api/orders');
+      final res = await _api.get('/api/orders', query: {'page': page.toString()});
+      if (token != _api.token) return;
+      _page = page;
+      hasMore = res['hasMore'] == true;
       final list = (res['orders'] as List? ?? [])
           .map((e) => orderFromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
-      _orders
-        ..clear()
-        ..addAll(list);
+      if (!more) _orders.clear();
+      final ids = _orders.map((o) => o.id).toSet();
+      _orders.addAll(list.where((o) => ids.add(o.id)));
     } catch (e) {
       _error = e.toString();
     } finally {
@@ -103,9 +111,14 @@ class OrderProvider extends ChangeNotifier {
       '/api/orders',
       body: {...body, 'idempotencyKey': key},
     );
-    await prefs.remove('tamarin_checkout_pending');
-
     final order = orderFromJson(Map<String, dynamic>.from(res['order'] as Map));
+    await prefs.remove('tamarin_checkout_pending');
+    if (order.status == OrderStatus.cancelled) {
+      throw ApiException(
+        409,
+        'This order was cancelled. Your cart is saved. Review it and try again.',
+      );
+    }
     _orders.insert(0, order);
     _listenToOrder(order.id);
     notifyListeners();
@@ -145,9 +158,11 @@ class OrderProvider extends ChangeNotifier {
   }
 
   Future<void> refreshOrder(String id) async {
-    if (_api.token == null) return;
+    final token = _api.token;
+    if (token == null) return;
     try {
       final res = await _api.get('/api/orders/$id');
+      if (token != _api.token) return;
       final order = orderFromJson(
         Map<String, dynamic>.from(res['order'] as Map),
       );
@@ -162,19 +177,11 @@ class OrderProvider extends ChangeNotifier {
   }
 
   Future<void> cancelOrder(String orderId) async {
-    if (_api.token == null) return;
-    try {
-      final res = await _api.post('/api/orders/$orderId/cancel');
-      final order = orderFromJson(
-        Map<String, dynamic>.from(res['order'] as Map),
-      );
-      final i = _orders.indexWhere((o) => o.id == orderId);
-      if (i >= 0) _orders[i] = order;
-      notifyListeners();
-    } catch (e) {
-      _error = e.toString();
-      notifyListeners();
-    }
+    final token = _api.token;
+    if (token == null) return;
+    final res = await _api.post('/api/orders/$orderId/cancel');
+    if (token != _api.token) return;
+    applyRemoteOrder(orderFromJson(Map<String, dynamic>.from(res['order'] as Map)));
   }
 
   void applyRemoteOrder(Order order) {
@@ -188,6 +195,8 @@ class OrderProvider extends ChangeNotifier {
   }
 
   void clear() {
+    _page = 0;
+    hasMore = false;
     _orders.clear();
     notifyListeners();
   }

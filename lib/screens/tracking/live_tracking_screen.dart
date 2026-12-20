@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../providers/order_provider.dart';
 import '../../core/utils/formatters.dart';
@@ -41,6 +42,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final order = context.watch<OrderProvider>().getById(widget.orderId);
     return Scaffold(
       appBar: AppBar(
+        leading: context.canPop()
+            ? null
+            : BackButton(onPressed: () => context.go('/order/${widget.orderId}')),
         title: const Text('Order status'),
         actions: [
           IconButton(

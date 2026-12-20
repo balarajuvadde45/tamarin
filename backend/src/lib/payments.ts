@@ -11,10 +11,11 @@ import { env } from './env';
  * online checkout and cash on delivery keeps working.
  */
 export function onlinePaymentsConfigured(): boolean {
-  return Boolean(env.razorpayKeyId && env.razorpayKeySecret);
+  return process.env.REQUIRE_ONLINE_PAYMENTS !== 'false' && Boolean(env.razorpayKeyId && env.razorpayKeySecret && env.razorpayWebhookSecret);
 }
 
 const RAZORPAY_API = 'https://api.razorpay.com/v1';
+const PROVIDER_TIMEOUT_MS = 10_000;
 
 function authHeader(): string {
   if (!env.razorpayKeyId || !env.razorpayKeySecret) {
@@ -38,6 +39,7 @@ export async function createPaymentLink(input: {
   description: string;
 }): Promise<PaymentLinkResult> {
   const res = await fetch(`${RAZORPAY_API}/payment_links`, {
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
     body: JSON.stringify({
@@ -65,18 +67,20 @@ export async function createPaymentLink(input: {
   return { linkId: link.id, shortUrl: link.short_url, amountPaise: link.amount };
 }
 
-export async function fetchLink(linkId: string): Promise<{ status: string; payments: { id: string; status: string }[] }> {
+export async function fetchLink(linkId: string): Promise<{ status: string; payments: { payment_id: string; status: string; amount: number }[] }> {
   const res = await fetch(`${RAZORPAY_API}/payment_links/${encodeURIComponent(linkId)}`, {
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     headers: { Authorization: authHeader() },
   });
   if (!res.ok) throw Object.assign(new Error('Payment provider rejected the request'), { status: 502 });
   return (await res.json()) as never;
 }
 
-export async function refundPayment(paymentId: string, amountPaise: number): Promise<string> {
+export async function refundPayment(paymentId: string, amountPaise: number): Promise<{ id: string; status: string }> {
   const res = await fetch(`${RAZORPAY_API}/payments/${encodeURIComponent(paymentId)}/refund`, {
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: authHeader() },
+    headers: { 'Content-Type': 'application/json', Authorization: authHeader(), 'X-Refund-Idempotency': 'tamarin-' + paymentId },
     body: JSON.stringify({ amount: amountPaise, speed: 'normal' }),
   });
   if (!res.ok) {
@@ -85,8 +89,16 @@ export async function refundPayment(paymentId: string, amountPaise: number): Pro
       status: 502, detail: detail.slice(0, 500),
     });
   }
-  const refund = (await res.json()) as { id: string };
-  return refund.id;
+  return await res.json() as { id: string; status: string };
+}
+
+export async function fetchRefund(paymentId: string, refundId: string): Promise<{ id: string; status: string }> {
+  const response = await fetch(RAZORPAY_API + '/payments/' + encodeURIComponent(paymentId) + '/refunds/' + encodeURIComponent(refundId), {
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    headers: { Authorization: authHeader() },
+  });
+  if (!response.ok) throw new Error('Cannot retrieve refund status');
+  return await response.json() as { id: string; status: string };
 }
 
 /** HMAC-SHA256 of the raw webhook body with the webhook secret, hex-encoded. */

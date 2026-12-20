@@ -43,11 +43,11 @@ Everything the **code already handles** is marked ✅ CODE-READY. Everything you
 
 ## 3. Push notifications — Firebase Cloud Messaging (recommended day-1)
 
-⚠️ PARTIAL: the notification outbox + worker exist; the FCM channel is a pluggable point (`backend/src/lib/notification-worker.ts` `deliver()`).
+The customer app reads recent updates from `/api/buyer/notifications`. Order changes create durable in-app messages. Background push requires a separate delivery channel.
 
 **Your steps:**
 1. console.firebase.google.com → create project "Tamarin" → add Android app (`in.tamarin.app`) + iOS app + web app → download `google-services.json` (Android) / `GoogleService-Info.plist` (iOS).
-2. Add the `firebase_messaging` Flutter package, wire token → backend (new small endpoint), and implement the `deliver()` FCM call using a service account (Firebase Admin SDK for Node).
+2. Register device tokens through an authenticated endpoint, queue push messages separately from the in-app inbox and send them through the Firebase Admin SDK. Record delivery results and retire expired tokens.
 3. This is the single biggest "feels like Swiggy" gap today — without it users only see updates while the app is open.
 
 ## 4. Location, maps & serviceability

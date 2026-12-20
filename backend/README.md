@@ -28,7 +28,9 @@ Production requires a strong JWT secret, PostgreSQL URL, Redis URL, exact HTTPS 
 - Authentication: SMS verification or verified-registration email/password. All public registrations create customers.
 - Protected requests validate the current database account, not only JWT claims.
 - Checkout: `POST /api/orders/quote`, then `POST /api/orders` with the quote hash and UUID idempotency key.
-- Only COD and LOCAL_DELIVERY are implemented. Unsupported fulfillment/payment modes are rejected.
+- Checkout supports single-seller local delivery. `GET /api/orders/payment-methods` reports cash on delivery and any available hosted payment option. The preview uses cash only.
+- The signed payment callback is `POST /payments/webhook`. The API reconciles stale orders and refund records once a minute. Delivery creates a seller earnings entry and a numbered invoice.
+- Customers can retrieve recent order updates from `GET /api/buyer/notifications`. External push and bank payouts are separate integrations.
 - Seller approval is a human administrative decision, not automatic government verification.
 - Socket connections and order subscriptions require authorization. Clients must refresh orders after reconnecting.
 - `/readyz` checks PostgreSQL and configured Redis; `/health` also reports dependency availability.

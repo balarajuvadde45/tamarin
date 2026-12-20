@@ -90,6 +90,7 @@ class Order {
   final double grandTotal;
   final String paymentMethod;
   final String paymentStatus;
+  final double? refundAmount;
   final String? paymentUrl;
   final String? invoiceNumber;
   final String? deliveryPartner;
@@ -117,6 +118,7 @@ class Order {
     required this.grandTotal,
     required this.paymentMethod,
     this.paymentStatus = 'PENDING',
+    this.refundAmount,
     this.paymentUrl,
     this.invoiceNumber,
     this.deliveryPartner,
@@ -177,6 +179,7 @@ class Order {
       grandTotal: grandTotal,
       paymentMethod: paymentMethod,
       paymentStatus: paymentStatus,
+      refundAmount: refundAmount,
       paymentUrl: paymentUrl,
       invoiceNumber: invoiceNumber,
       deliveryPartner: deliveryPartner ?? this.deliveryPartner,

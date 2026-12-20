@@ -25,12 +25,12 @@ class _SearchScreenState extends State<SearchScreen>
 
   static const _suggestions = [
     'Biryani',
-    'Pickle',
-    'Thali',
-    'Kurti',
+    'Avakaya',
+    'Gongura',
+    'Chikki',
+    'Saree',
     'Laddoo',
-    'Tiffin',
-    'Healthy bowl',
+    'Kurti',
     'Cake',
   ];
 
@@ -189,15 +189,7 @@ class _SearchScreenState extends State<SearchScreen>
                               color: AppColors.textSecondary,
                             ),
                           ),
-                        ] else if (catalog.lastSearchMs != null)
-                          Text(
-                            'Results in ${catalog.lastSearchMs} ms',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
+                        ],
                       ],
                     ),
                   ),

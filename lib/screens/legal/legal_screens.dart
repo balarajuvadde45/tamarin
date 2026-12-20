@@ -41,11 +41,20 @@ class _LegalPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(title)),
     body: Center(
-      child: TextButton.icon(
-        icon: const Icon(Icons.open_in_new),
-        label: Text(title),
-        onPressed: () => openPublicPage(context, url),
-      ),
+      child: url.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Local preview only. Use sample data. Orders and uploads are saved '
+                'on the preview computer. Public policies are not configured.',
+                textAlign: TextAlign.center,
+              ),
+            )
+          : TextButton.icon(
+              icon: const Icon(Icons.open_in_new),
+              label: Text(title),
+              onPressed: () => openPublicPage(context, url),
+            ),
     ),
   );
 }

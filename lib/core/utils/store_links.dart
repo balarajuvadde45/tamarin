@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../constants/app_constants.dart';
@@ -20,7 +21,7 @@ Future<void> showSellDialog(BuildContext context) {
       content: const Text(
         'Selling happens in the Tamarin Partner app — a separate app for '
         'sellers with your storefront, products, orders and store tools.\n\n'
-        'Download it from the Play Store and sign in with the same account.',
+        'Open Tamarin Partner and sign in with the same account.',
       ),
       actions: [
         TextButton(
@@ -41,7 +42,10 @@ Future<void> showSellDialog(BuildContext context) {
 }
 
 Future<void> _openStore(BuildContext context, String url) async {
-  final uri = Uri.tryParse(url);
+  final local = kIsWeb && ['localhost', '127.0.0.1'].contains(Uri.base.host);
+  final uri = local
+      ? Uri(scheme: 'http', host: '127.0.0.1', port: url == AppConstants.partnerAppStoreUrl ? 8081 : 8080)
+      : Uri.tryParse(url);
   if (uri == null) return;
   try {
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -21,7 +22,35 @@ class AppTheme {
       ),
     );
 
-    final textTheme = GoogleFonts.poppinsTextTheme(base.textTheme).apply(
+    // CRED-inspired hierarchy: one geometric family, strong weight contrast,
+    // tight tracking on large text, relaxed reading sizes for body.
+    final textTheme = GoogleFonts.outfitTextTheme(base.textTheme).copyWith(
+      displayLarge: TextStyle(
+          fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1.2),
+      displayMedium: TextStyle(
+          fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.8),
+      displaySmall: TextStyle(
+          fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.6),
+      headlineLarge: TextStyle(
+          fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+      headlineMedium: TextStyle(
+          fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.4),
+      headlineSmall: TextStyle(
+          fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+      titleLarge: TextStyle(
+          fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+      titleMedium: TextStyle(
+          fontSize: 14.5, fontWeight: FontWeight.w600, letterSpacing: -0.1),
+      titleSmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      bodyLarge: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, height: 1.5),
+      bodyMedium: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w400, height: 1.5),
+      bodySmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.45),
+      labelLarge: TextStyle(
+          fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 0.1),
+      labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      labelSmall: TextStyle(
+          fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0.3),
+    ).apply(
       bodyColor: AppColors.textPrimary,
       displayColor: AppColors.textPrimary,
     );
@@ -47,7 +76,7 @@ class AppTheme {
         foregroundColor: AppColors.textPrimary,
         surfaceTintColor: Colors.transparent,
         systemOverlayStyle: SystemUiOverlayStyle.dark,
-        titleTextStyle: GoogleFonts.poppins(
+        titleTextStyle: GoogleFonts.outfit(
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
@@ -68,13 +97,14 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textOnPrimary,
+          overlayColor: AppColors.violet600.withValues(alpha: 0.35),
           elevation: 0,
           minimumSize: const Size.fromHeight(48),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.poppins(
+          textStyle: GoogleFonts.outfit(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -89,7 +119,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.poppins(
+          textStyle: GoogleFonts.outfit(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -98,7 +128,7 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
-          textStyle: GoogleFonts.poppins(
+          textStyle: GoogleFonts.outfit(
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -108,11 +138,12 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textOnPrimary,
+          overlayColor: AppColors.violet600.withValues(alpha: 0.35),
           minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.poppins(
+          textStyle: GoogleFonts.outfit(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -139,11 +170,11 @@ class AppTheme {
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.error),
         ),
-        hintStyle: GoogleFonts.poppins(
+        hintStyle: GoogleFonts.outfit(
           color: AppColors.textHint,
           fontSize: 14,
         ),
-        labelStyle: GoogleFonts.poppins(
+        labelStyle: GoogleFonts.outfit(
           color: AppColors.textSecondary,
           fontSize: 14,
         ),
@@ -151,7 +182,7 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.primaryLight,
         selectedColor: AppColors.primary,
-        labelStyle: GoogleFonts.poppins(fontSize: 13),
+        labelStyle: GoogleFonts.outfit(fontSize: 13),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
@@ -164,7 +195,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return GoogleFonts.poppins(
+          return GoogleFonts.outfit(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected ? AppColors.primary : AppColors.textHint,
@@ -197,6 +228,12 @@ class AppTheme {
         thickness: 1,
         space: 1,
       ),
+      scrollbarTheme: const ScrollbarThemeData(
+        thickness: WidgetStatePropertyAll(4),
+        radius: Radius.circular(10),
+        thumbColor: WidgetStatePropertyAll(AppColors.textHint),
+        trackBorderColor: WidgetStatePropertyAll(Colors.transparent),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.textPrimary,
@@ -220,7 +257,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
-        titleTextStyle: GoogleFonts.poppins(
+        titleTextStyle: GoogleFonts.outfit(
           fontSize: 17,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
@@ -235,10 +272,13 @@ class AppTheme {
         unselectedLabelColor: AppColors.textSecondary,
         indicatorColor: AppColors.primary,
         dividerColor: AppColors.divider,
-        labelStyle: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600),
-        unselectedLabelStyle: GoogleFonts.poppins(fontSize: 14),
+        labelStyle: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w600),
+        unselectedLabelStyle: GoogleFonts.outfit(fontSize: 14),
       ),
-      splashFactory: InkSparkle.splashFactory,
+      // InkSparkle reads as playful on touch; desktop gets a calmer ripple.
+      splashFactory: defaultTargetPlatform == TargetPlatform.android
+          ? InkSparkle.splashFactory
+          : InkRipple.splashFactory,
     );
   }
 }

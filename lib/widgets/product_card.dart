@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'hover_lift.dart';
 import '../core/theme/app_colors.dart';
 import '../models/product.dart';
 import '../providers/cart_provider.dart';
@@ -27,9 +28,10 @@ class ProductCard extends StatelessWidget {
     final cart = context.watch<CartProvider>();
     final qty = cart.quantityOf(product.id);
 
-    return InkWell(
-      onTap: () => context.push('/product/${product.id}'),
-      borderRadius: BorderRadius.circular(14),
+    return HoverLift(
+      child: InkWell(
+        onTap: () => context.push('/product/${product.id}'),
+        borderRadius: BorderRadius.circular(14),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -41,7 +43,7 @@ class ProductCard extends StatelessWidget {
             ? _compactBody(context, cart, qty)
             : _fullBody(context, cart, qty),
       ),
-    );
+    ));
   }
 
   Widget _fullBody(BuildContext context, CartProvider cart, int qty) {
@@ -211,17 +213,22 @@ class ProductCard extends StatelessWidget {
                       fontSize: 13,
                     ),
                     const Spacer(),
-                    QuantityStepper(
-                      quantity: qty,
-                      compact: true,
-                      outlined: true,
-                      onIncrement: () => _add(context, cart),
-                      onDecrement: () {
-                        final item = cart.items
-                            .where((i) => i.product.id == product.id)
-                            .firstOrNull;
-                        if (item != null) cart.decrement(item.id);
-                      },
+                    // Scale down gracefully on narrow cards instead of
+                    // overflowing by a pixel or two.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: QuantityStepper(
+                        quantity: qty,
+                        compact: true,
+                        outlined: true,
+                        onIncrement: () => _add(context, cart),
+                        onDecrement: () {
+                          final item = cart.items
+                              .where((i) => i.product.id == product.id)
+                              .firstOrNull;
+                          if (item != null) cart.decrement(item.id);
+                        },
+                      ),
                     ),
                   ],
                 ),

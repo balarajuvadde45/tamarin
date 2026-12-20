@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/config/app_config.dart';
-import '../legal/legal_screens.dart';
+import '../../widgets/support_mascot.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -62,7 +61,7 @@ class ProfileScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           TextButton(
-                            onPressed: () => context.push('/login?seller=1'),
+                            onPressed: () => openPartnerAppStore(context),
                             child: const Text('Seller login'),
                           ),
                         ],
@@ -176,8 +175,8 @@ class ProfileScreen extends StatelessWidget {
               _tile(
                 Icons.admin_panel_settings_outlined,
                 'Seller applications',
-                'Review seller submissions',
-                () => context.push('/admin/applications'),
+                'Review seller submissions in Tamarin Partner',
+                () => openPartnerAppStore(context),
               ),
             _tile(
               Icons.storefront_rounded,
@@ -190,8 +189,8 @@ class ProfileScreen extends StatelessWidget {
             _tile(
               Icons.help_outline_rounded,
               'Help & support',
-              'Contact customer support',
-              () => openPublicPage(context, AppConfig.supportUrl),
+              'Order updates, refunds and common questions',
+              () => showSupportSheet(context),
             ),
             _tile(
               Icons.privacy_tip_outlined,
@@ -215,7 +214,7 @@ class ProfileScreen extends StatelessWidget {
                   applicationName: AppConstants.appName,
                   applicationVersion: '1.0.0',
                   applicationLegalese:
-                      'Marketplace for local food, boutiques and wholesale.',
+                      'Homemade pickles, sweets, cloud kitchens, boutiques & wholesale.',
                 );
               },
             ),

@@ -11,55 +11,100 @@ import '../../widgets/product_card.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/vendor_card.dart';
 
-class CategoryScreen extends StatelessWidget {
+class CategoryScreen extends StatefulWidget {
   final String categoryId;
 
   const CategoryScreen({super.key, required this.categoryId});
 
   @override
+  State<CategoryScreen> createState() => _CategoryScreenState();
+}
+
+class _CategoryScreenState extends State<CategoryScreen> {
+  // The hero already carries the title; the pinned app bar only shows it
+  // once the hero has scrolled away (no duplicated titles on screen).
+  bool _showBarTitle = false;
+
+  @override
   Widget build(BuildContext context) {
     final catalog = context.watch<CatalogProvider>();
-    final category = catalog.categoryById(categoryId);
+    final category = catalog.categoryById(widget.categoryId);
     final pad = Responsive.contentPadding(context);
 
     if (category == null) {
+      // Distinguish "still loading" from "genuinely missing": deep links and
+      // dropdown taps must never see a dead end while the feed is in flight.
+      if (catalog.loading) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Category')),
+          body: const Center(child: CircularProgressIndicator()),
+        );
+      }
       return Scaffold(
         appBar: AppBar(title: const Text('Category')),
-        body: const EmptyState(
-          icon: Icons.category_outlined,
-          title: 'Category not found',
-        ),
+        body: catalog.error != null
+            ? EmptyState(
+                icon: Icons.cloud_off_outlined,
+                title: 'Cannot load this category',
+                subtitle: catalog.error,
+                actionLabel: 'Retry',
+                onAction: () => catalog.loadHome(),
+              )
+            : EmptyState(
+                icon: Icons.category_outlined,
+                title: 'Category not found',
+                subtitle: 'It may have been removed by the seller.',
+                actionLabel: 'Browse categories',
+                onAction: () => context.push('/categories'),
+              ),
       );
     }
 
-    final vendors = catalog.vendorsForCategory(categoryId);
+    final vendors = catalog.vendorsForCategory(widget.categoryId);
     final products = catalog.allProducts
-        .where((p) => p.categoryId == categoryId)
+        .where((p) => p.categoryId == widget.categoryId)
         .toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n is ScrollUpdateNotification) {
+            final show = n.metrics.pixels > 130;
+            if (show != _showBarTitle) setState(() => _showBarTitle = show);
+          }
+          return false;
+        },
+        child: CustomScrollView(
         slivers: [
+          // Hand-rolled collapsing hero (avoids FlexibleSpaceBar, which has
+          // a null crash at flexible_space_bar.dart:321 in this SDK build).
           SliverAppBar(
-            expandedHeight: 180,
             pinned: true,
-            backgroundColor: Colors.white,
-            flexibleSpace: FlexibleSpaceBar(
-              title: Text(
+            backgroundColor: AppColors.violet700,
+            foregroundColor: Colors.white,
+            title: AnimatedOpacity(
+              duration: const Duration(milliseconds: 180),
+              opacity: _showBarTitle ? 1 : 0,
+              child: Text(
                 category.name,
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
-                  shadows: [Shadow(blurRadius: 8, color: Colors.black54)],
                 ),
               ),
-              background: Stack(
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 180,
+              width: double.infinity,
+              child: Stack(
                 fit: StackFit.expand,
                 children: [
                   AppNetworkImage(url: category.imageUrl),
-                  Container(
+                  DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
@@ -68,6 +113,19 @@ class CategoryScreen extends StatelessWidget {
                           Colors.black.withValues(alpha: 0.15),
                           Colors.black.withValues(alpha: 0.65),
                         ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 16,
+                    bottom: 14,
+                    child: Text(
+                      category.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 20,
+                        shadows: [Shadow(blurRadius: 8, color: Colors.black54)],
                       ),
                     ),
                   ),
@@ -177,6 +235,7 @@ class CategoryScreen extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

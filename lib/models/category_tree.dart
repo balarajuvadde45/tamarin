@@ -53,35 +53,75 @@ class CategoryTree {
 
   static const hubs = <HubCategory>[
     HubCategory(
+      id: 'hub_pickles',
+      name: 'Pickles',
+      shortLabel: 'Pickles',
+      description: 'Homemade veg & non-veg pickles, podis, spices & masalas',
+      icon: Icons.spa_rounded,
+      color: Color(0xFFDBD6F8),
+      imageUrl:
+          'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400',
+      children: [
+        HubSubCategory(
+          id: 'sub_veg_pickles',
+          name: 'Veg Pickles',
+          description: 'Avakaya, lemon, gongura & more',
+          icon: Icons.eco_rounded,
+          catalogCategoryId: 'cat_pickle',
+        ),
+        HubSubCategory(
+          id: 'sub_nonveg_pickles',
+          name: 'Non-Veg Pickles',
+          description: 'Chicken, prawn & fish pickles',
+          icon: Icons.set_meal_rounded,
+          catalogCategoryId: 'cat_pickle',
+        ),
+        HubSubCategory(
+          id: 'sub_podi',
+          name: 'Podis & Powders',
+          description: 'Idli karam, gunpowder, spice mixes',
+          icon: Icons.grain_rounded,
+          catalogCategoryId: 'cat_pickle',
+        ),
+        HubSubCategory(
+          id: 'sub_organic',
+          name: 'Organic Spices',
+          description: 'Home-ground pure masalas',
+          icon: Icons.yard_rounded,
+          catalogCategoryId: 'cat_pickle',
+        ),
+      ],
+    ),
+    HubCategory(
       id: 'hub_food',
-      name: 'Food',
-      shortLabel: 'Food',
+      name: 'Cloud Kitchens',
+      shortLabel: 'Kitchens',
       description:
-          'Home kitchens, tiffin, cloud kitchens & homemade meals from local cooks',
-      icon: Icons.restaurant_menu_rounded,
+          'Licensed cloud kitchens & home chefs — fresh meals, thalis and bakes',
+      icon: Icons.soup_kitchen_rounded,
       color: Color(0xFFCFC8FB),
       imageUrl:
           'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
       children: [
         HubSubCategory(
           id: 'sub_home_food',
-          name: 'Home Food',
-          description: 'Daily thalis & home-style curries',
+          name: 'Home-style Meals',
+          description: 'Fresh home-style meals & curries',
           icon: Icons.soup_kitchen_rounded,
           catalogCategoryId: 'cat_food',
         ),
         HubSubCategory(
           id: 'sub_cloud',
-          name: 'Cloud Kitchen',
-          description: 'Pro kitchens run from dedicated premises',
+          name: 'Cloud Kitchens',
+          description: 'Licensed kitchens cooking to order',
           icon: Icons.storefront_rounded,
           catalogCategoryId: 'cat_cloud',
         ),
         HubSubCategory(
           id: 'sub_tiffin',
-          name: 'Tiffin Service',
-          description: 'Weekly lunch & dinner plans',
-          icon: Icons.lunch_dining_rounded,
+          name: 'Daily Meal Plans',
+          description: 'Weekly lunch & dinner subscriptions',
+          icon: Icons.calendar_month_rounded,
           catalogCategoryId: 'cat_tiffin',
         ),
         HubSubCategory(
@@ -108,42 +148,9 @@ class CategoryTree {
       ],
     ),
     HubCategory(
-      id: 'hub_pickles',
-      name: 'Pickles',
-      shortLabel: 'Pickles',
-      description: 'Grandma-style pickles, podis, spices & homemade masalas',
-      icon: Icons.spa_rounded,
-      color: Color(0xFFDBD6F8),
-      imageUrl:
-          'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400',
-      children: [
-        HubSubCategory(
-          id: 'sub_mango_pickle',
-          name: 'Pickles',
-          description: 'Avakaya, lemon, gongura & more',
-          icon: Icons.eco_rounded,
-          catalogCategoryId: 'cat_pickle',
-        ),
-        HubSubCategory(
-          id: 'sub_podi',
-          name: 'Podis & Powders',
-          description: 'Idli karam, gunpowder, spice mixes',
-          icon: Icons.grain_rounded,
-          catalogCategoryId: 'cat_pickle',
-        ),
-        HubSubCategory(
-          id: 'sub_organic',
-          name: 'Organic Spices',
-          description: 'Home-ground pure masalas',
-          icon: Icons.yard_rounded,
-          catalogCategoryId: 'cat_pickle',
-        ),
-      ],
-    ),
-    HubCategory(
       id: 'hub_clothes',
-      name: 'Clothes',
-      shortLabel: 'Clothes',
+      name: 'Boutiques',
+      shortLabel: 'Boutiques',
       description:
           'Local boutiques, ethnic wear, handloom & stitched fashion from local makers',
       icon: Icons.checkroom_rounded,
@@ -200,7 +207,7 @@ class CategoryTree {
       name: 'Wholesale',
       shortLabel: 'Wholesale',
       description:
-          'FMCG distributor deals, case packs and GST-ready supplies for local businesses',
+          'Distributor case packs, oils, groceries & GST-ready supplies for local businesses',
       icon: Icons.local_grocery_store_rounded,
       color: Color(0xFFE7E3FD),
       imageUrl:

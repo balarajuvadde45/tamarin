@@ -291,7 +291,20 @@ model Order {
   vendor   Vendor    @relation(fields: [vendorId], references: [id])
   address  Address   @relation(fields: [addressId], references: [id])
   items    OrderItem[]
+  refunds  PaymentRefund[]
   events   OrderEvent[]
+}
+
+model PaymentRefund {
+  paymentId  String @id
+  orderId    String
+  amountPaise Int
+  providerRefundId String?
+  processed Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([processed, updatedAt])
 }
 
 model OrderItem {
@@ -394,7 +407,7 @@ model NotificationOutbox {
   id          String    @id @default(uuid())
   userId      String?
   orderId     String?
-  channel     String    // PUSH | EMAIL
+  channel     String    // IN_APP | PUSH | EMAIL
   template    String
   payloadJson String    @default("{}")
   status      String    @default("PENDING") // PENDING | SENT | FAILED

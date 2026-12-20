@@ -11,13 +11,12 @@ import { orderInclude, transitionOrder } from '../lib/order-lifecycle';
 import { fromPaise, toPaise, totals } from '../lib/pricing';
 import { createPaymentLink, onlinePaymentsConfigured } from '../lib/payments';
 import { logger } from '../lib/logger';
-
-import { expireStaleOnlineOrders } from '../lib/order-lifecycle';
-import { env } from '../lib/env';
-
+import { queueNotification } from '../lib/notify';
 
 export const ordersRouter = Router();
-const isTest = process.env.NODE_ENV === 'test';
+ordersRouter.get('/payment-methods', (_req, res) => {
+  res.json({ methods: onlinePaymentsConfigured() ? ['COD', 'UPI'] : ['COD'] });
+});
 ordersRouter.use(requireAuth);
 const placeSchema = z.object({
   vendorId: z.string().min(1).max(100), addressId: z.string().min(1).max(100),
@@ -36,6 +35,9 @@ const escapeHtml = (value: string): string =>
 const fail = (message: string, status = 400): never => { throw Object.assign(new Error(message), { status }); };
 
 async function quote(tx: Prisma.TransactionClient, customerId: string, body: Input) {
+  if (body.paymentMethod !== 'COD' && !onlinePaymentsConfigured()) {
+    fail('Online payment is unavailable. Please choose cash on delivery.', 503);
+  }
   const customer = await tx.user.findUnique({ where: { id: customerId } });
   if (!customer || customer.deletedAt) fail('Account unavailable', 401);
   const vendor = await tx.vendor.findUnique({ where: { id: body.vendorId } });
@@ -143,6 +145,7 @@ ordersRouter.post('/', async (req: AuthedRequest, res, next) => {
           }, include: orderInclude,
         });
         await tx.vendor.update({ where: { id: result.vendor.id }, data: { orderCount: { increment: 1 } } });
+        await queueNotification(tx, { userId: customerId, orderId: created.id, template: 'ORDER_PLACED' });
         return created;
       }, { isolationLevel: 'Serializable' });
     } catch (e) {
@@ -153,10 +156,6 @@ ordersRouter.post('/', async (req: AuthedRequest, res, next) => {
       throw e;
     }
     if (body.paymentMethod !== 'COD') {
-      if (!onlinePaymentsConfigured()) {
-        await transitionOrder({ id: order.id }, 'CANCELLED', 'Cancelled: online payments are not configured');
-        fail('Online payments are not configured yet. Please choose cash on delivery.', 503);
-      }
       try {
         const customer = await prisma.user.findUnique({ where: { id: customerId }, select: { name: true, phone: true, email: true } });
         const link = await createPaymentLink({
@@ -171,7 +170,7 @@ ordersRouter.post('/', async (req: AuthedRequest, res, next) => {
         // never leave two live links bound to one order. The loser's link is
         // unbound (the webhook marks any payment on it for refund).
         const claimed = await prisma.order.updateMany({
-          where: { id: order.id, paymentLinkId: null },
+          where: { id: order.id, status: 'PLACED', paymentStatus: 'PENDING', paymentLinkId: null },
           data: { paymentLinkId: link.linkId, paymentUrl: link.shortUrl, paymentProvider: 'razorpay' },
         });
         order = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude });
@@ -179,7 +178,10 @@ ordersRouter.post('/', async (req: AuthedRequest, res, next) => {
           logger.warn({ orderId: order.id }, 'Duplicate payment link created concurrently; keeping the bound link');
         }
       } catch (e) {
-        await transitionOrder({ id: order.id }, 'CANCELLED', 'Cancelled: payment link could not be created');
+        const current = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+        if (!current.paymentLinkId && current.status === 'PLACED') {
+          await transitionOrder({ id: order.id, paymentLinkId: null }, 'CANCELLED', 'Cancelled: payment link could not be created');
+        }
         throw e;
       }
     }
@@ -192,7 +194,6 @@ ordersRouter.post('/', async (req: AuthedRequest, res, next) => {
 
 ordersRouter.get('/', async (req: AuthedRequest, res, next) => {
   try {
-    if (!isTest) await expireStaleOnlineOrders();
     const page = z.coerce.number().int().min(1).max(10000).default(1).parse(req.query.page);
     const orders = await prisma.order.findMany({
       where: { customerId: req.user!.sub }, include: orderInclude,
@@ -225,14 +226,14 @@ ordersRouter.post('/:id/pay', async (req: AuthedRequest, res, next) => {
     if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
     if (order.paymentMethod === 'COD') { res.status(400).json({ error: 'Cash on delivery orders do not use online payment' }); return; }
     if (order.paymentStatus === 'PAID') { res.json({ paid: true, order: serializeOrder(order) }); return; }
-    if (order.status !== 'PLACED' || order.paymentStatus === 'CANCELLED') {
+    if (order.status !== 'PLACED' || !['PENDING', 'FAILED'].includes(order.paymentStatus)) {
       res.status(409).json({ error: 'Order changed. Refresh and try again.' }); return;
+    }
+    if (!onlinePaymentsConfigured()) {
+      res.status(503).json({ error: 'Online payments are currently unavailable.' }); return;
     }
     if (order.paymentLinkId && order.paymentUrl) {
       res.json({ paid: false, paymentUrl: order.paymentUrl, order: serializeOrder(order) }); return;
-    }
-    if (!onlinePaymentsConfigured()) {
-      res.status(503).json({ error: 'Online payments are not configured yet. Please choose cash on delivery.' }); return;
     }
     const customer = await prisma.user.findUnique({ where: { id: req.user!.sub }, select: { name: true, phone: true, email: true } });
     const link = await createPaymentLink({
@@ -243,12 +244,13 @@ ordersRouter.post('/:id/pay', async (req: AuthedRequest, res, next) => {
       customerEmail: customer?.email ?? '',
       description: `Tamarin order ${order.id.slice(0, 8)}`,
     });
-    const updated = await prisma.order.update({
-      where: { id: order.id },
-      data: { paymentLinkId: link.linkId, paymentUrl: link.shortUrl, paymentProvider: 'razorpay', paymentStatus: 'PENDING' },
-      include: orderInclude,
+    await prisma.order.updateMany({
+      where: { id: order.id, paymentLinkId: null, status: 'PLACED', paymentStatus: { in: ['PENDING', 'FAILED'] } },
+      data: { paymentLinkId: link.linkId, paymentUrl: link.shortUrl, paymentProvider: 'razorpay' },
     });
-    res.json({ paid: false, paymentUrl: link.shortUrl, order: serializeOrder(updated) });
+    const updated = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude });
+    if (updated.status !== 'PLACED') { res.status(409).json({ error: 'Order changed. Refresh and try again.' }); return; }
+    res.json({ paid: updated.paymentStatus === 'PAID', paymentUrl: updated.paymentUrl, order: serializeOrder(updated) });
   } catch (e) { next(e); }
 });
 

@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma';
 import { verifyWebhookSignature } from '../lib/payments';
 import { getIo } from '../socket';
 import { serializeOrder } from '../lib/serializers';
-import { queueNotification } from '../lib/notify';
+import { completeRefund, recordCapture } from '../lib/order-lifecycle';
 import { logger } from '../lib/logger';
 
 export const paymentsRouter = Router();
@@ -29,7 +29,8 @@ paymentsRouter.post('/webhook', async (req, res) => {
     event: string;
     payload?: {
       payment_link?: { entity?: { id?: string; reference_id?: string; status?: string; amount?: number } };
-      payment?: { entity?: { id?: string; status?: string; amount?: number } };
+      payment?: { entity?: { id?: string; status?: string; amount?: number; currency?: string } };
+      refund?: { entity?: { id: string; payment_id: string; amount: number; status: string } };
     };
   };
   try {
@@ -41,6 +42,13 @@ paymentsRouter.post('/webhook', async (req, res) => {
   }
 
   try {
+    if (event.event === 'refund.processed') {
+      const refund = event.payload?.refund?.entity;
+      if (!refund?.id || !refund.payment_id || !refund.amount) throw new Error('Incomplete refund event');
+      await completeRefund(refund.payment_id, refund.id, refund.amount);
+      res.json({ ok: true });
+      return;
+    }
     const link = event.payload?.payment_link?.entity;
     const payment = event.payload?.payment?.entity;
     const orderId = link?.reference_id;
@@ -56,45 +64,10 @@ paymentsRouter.post('/webhook', async (req, res) => {
     }
 
     if (event.event === 'payment_link.paid' && payment?.id) {
-      // Money captured on a link that is no longer the order's bound link
-      // (duplicated /pay race or a superseded link): the money must go back.
-      if (order.paymentLinkId !== link.id) {
-        await prisma.order.updateMany({
-          where: { id: order.id, paymentStatus: { in: ['PENDING', 'FAILED'] } },
-          data: {
-            paymentStatus: 'REFUND_DUE', paymentProvider: 'razorpay',
-            paymentProviderRef: payment.id, refundAmount: order.grandTotal,
-          },
-        });
-        logger.warn({ orderId, linkId: link.id }, 'Payment captured on superseded link — marked for refund');
-        res.json({ ok: true, refunded: 'superseded_link' });
-        return;
+      if (payment.status !== 'captured' || payment.currency !== 'INR' || !payment.amount) {
+        throw new Error('Expected a captured INR payment');
       }
-
-      // Guard against a mis-created link paying the wrong amount.
-      const expectedPaise = Math.round(order.grandTotal * 100);
-      if (typeof payment.amount === 'number' && payment.amount !== expectedPaise) {
-        await prisma.order.updateMany({
-          where: { id: order.id, paymentStatus: { in: ['PENDING', 'FAILED'] } },
-          data: {
-            paymentStatus: 'REFUND_DUE', paymentProvider: 'razorpay',
-            paymentProviderRef: payment.id, refundAmount: order.grandTotal,
-          },
-        });
-        logger.error({ orderId, expected: expectedPaise, got: payment.amount }, 'Webhook amount mismatch — marked for refund');
-        res.json({ ok: true, refunded: 'amount_mismatch' });
-        return;
-      }
-
-      const paidOrder = await prisma.order.updateMany({
-        where: { id: order.id, paymentStatus: { in: ['PENDING', 'FAILED'] } },
-        data: {
-          paymentStatus: 'PAID', paidAt: new Date(),
-          paymentProvider: 'razorpay', paymentProviderRef: payment.id,
-        },
-      });
-      if (paidOrder.count === 1) {
-        await queueNotification(prisma, { userId: order.customerId, orderId: order.id, template: 'PAYMENT_RECEIVED' });
+      if (await recordCapture(order.id, link.id, payment.id, payment.amount)) {
         const payload = serializeOrder(
           await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { items: true, events: true, vendor: true, address: true } }),
         );
@@ -110,20 +83,13 @@ paymentsRouter.post('/webhook', async (req, res) => {
 
     if (event.event === 'payment_link.payment.failed') {
       await prisma.order.updateMany({
-        where: { id: order.id, paymentStatus: 'PENDING' },
+        where: { id: order.id, paymentLinkId: link.id, status: 'PLACED', paymentStatus: 'PENDING' },
         data: { paymentStatus: 'FAILED' },
       });
       res.json({ ok: true });
       return;
     }
 
-    if (event.event === 'refund.processed') {
-      // Refund executed from the dashboard or by a previous sweep run.
-      await prisma.order.updateMany({
-        where: { id: order.id, paymentStatus: 'REFUND_DUE' },
-        data: { paymentStatus: 'REFUNDED' },
-      });
-    }
     res.json({ ok: true });
   } catch (err) {
     // Processing failed AFTER a valid signature: respond 500 so Razorpay

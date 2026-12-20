@@ -93,6 +93,7 @@ export function serializeVendor(v: Vendor, privateFields = false) {
     city: v.city,
     businessAddress: v.businessAddress,
     pincode: v.pincode,
+    serviceablePincodes: parseJsonArray(v.serviceablePincodesJson),
     premisesType: v.premisesType,
     supportPhone: v.supportPhone,
     supportEmail: v.supportEmail,

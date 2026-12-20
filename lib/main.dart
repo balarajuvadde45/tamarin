@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +14,7 @@ import 'router/app_router.dart';
 import 'services/api_client.dart';
 import 'services/socket_service.dart';
 
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   AppConfig.validate();
@@ -22,6 +24,21 @@ void main() {
       statusBarIconBrightness: Brightness.dark,
     ),
   );
+  // Debug builds render the full exception stack on screen for triage.
+  if (kDebugMode) {
+    ErrorWidget.builder = (details) => Scaffold(
+          backgroundColor: const Color(0xFF8B0000),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: SelectableText(
+              'EXC: ${details.exception}\n\n'
+              'LIB: ${details.library}\n\n'
+              '${details.stack}',
+              style: const TextStyle(color: Colors.yellow, fontSize: 12),
+            ),
+          ),
+        );
+  }
   runApp(const TamarinApp());
 }
 
@@ -51,11 +68,11 @@ class _TamarinAppState extends State<TamarinApp> {
       providers: [
         Provider<ApiClient>.value(value: _api),
         Provider<SocketService>.value(value: _socket),
+        ChangeNotifierProvider(create: (_) => LocationProvider()..load()),
         ChangeNotifierProvider(
-          create: (_) => CatalogProvider(_api)..loadHome(),
+          create: (context) => CatalogProvider(_api, context.read<LocationProvider>())..loadHome(),
         ),
         ChangeNotifierProvider(create: (_) => CartProvider()..restore()),
-        ChangeNotifierProvider(create: (_) => LocationProvider()..load()),
         ChangeNotifierProvider(
           create: (_) => AuthProvider(_api, _socket)..init(),
         ),

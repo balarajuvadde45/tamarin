@@ -7,6 +7,7 @@ import '../../core/utils/store_links.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/cart_fab.dart';
 import '../../widgets/marketplace_header.dart';
+import '../../widgets/support_mascot.dart';
 
 // Buyer-only shell — seller is a separate surface via /sell
 
@@ -115,6 +116,11 @@ class MainShell extends StatelessWidget {
                     child: Stack(
                       children: [
                         child,
+                        Positioned(
+                          right: 24,
+                          bottom: showCartBar ? 86 : 24,
+                          child: const SupportMascot(),
+                        ),
                         if (showCartBar)
                           const Positioned(
                             left: 0,
@@ -146,13 +152,10 @@ class MainShell extends StatelessWidget {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSellDialog(context),
-        backgroundColor: AppColors.secondary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.storefront_rounded),
-        label: const Text('Sell'),
-        tooltip: 'Become a seller / Seller dashboard',
+      // Support mascot replaces the old Sell FAB in this corner.
+      floatingActionButton: const Padding(
+        padding: EdgeInsets.only(bottom: 64),
+        child: SupportMascot(),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: NavigationBar(

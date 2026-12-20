@@ -16,7 +16,7 @@ PostgreSQL      Redis                               Twilio Verify
 Web assets and seller-owned HTTPS photos -> static hosting / object storage / CDN
 ```
 
-Flutter screens use ChangeNotifier providers, explicit model mapping, a common API client, and GoRouter. Customer, seller, and administration experiences share one app; the API enforces roles and ownership independently of navigation. Android and iOS use secure token storage. Web tokens are memory-only, so refreshing the web app requires signing in again.
+Tamarin is the customer app. Tamarin Partner in `../tamarin_seller` handles seller operations and administrative review. Both Flutter apps use ChangeNotifier providers, explicit model mapping, API clients and GoRouter. The shared API checks roles and ownership independently of navigation. Android and iOS use secure token storage. Web tokens are memory-only, so refreshing the web app requires signing in again.
 
 ## Modules
 
@@ -25,13 +25,15 @@ Flutter screens use ChangeNotifier providers, explicit model mapping, a common A
 | `lib/screens/auth`, `lib/providers/auth_provider.dart` | Verification, sessions, profile, addresses, favorites |
 | `lib/screens/home`, `category`, `vendor`, `product` | Discovery and listing details |
 | `lib/providers/cart_provider.dart`, `order_provider.dart` | Local cart, server quotes, retry-safe checkout and orders |
-| `lib/screens/seller`, `lib/providers/seller_provider.dart` | Business onboarding, catalog and fulfillment |
-| `lib/screens/admin` | Application review |
+| `../tamarin_seller/lib/screens/seller`, `../tamarin_seller/lib/providers/seller_provider.dart` | Business onboarding, catalog and fulfillment |
+| `../tamarin_seller/lib/screens/admin` | Application review |
 | `lib/screens/profile`, `legal`, `tracking` | Account deletion, hosted policies, actual order events |
 | `backend/src/routes/auth.ts`, `middleware/auth.ts` | Account verification and request authorization |
 | `backend/src/routes/buyer.ts`, `seller.ts`, `applications.ts` | Business ownership and approval |
 | `backend/src/routes/catalog.ts`, `favorites.ts`, `addresses.ts` | Read catalog and customer-owned resources |
 | `backend/src/routes/orders.ts`, `lib/pricing.ts`, `lib/order-lifecycle.ts` | Quotes, inventory, order transitions |
+| `backend/src/routes/payments.ts`, `backend/src/lib/payments.ts` | Signed provider events, payment links and refunds |
+| `backend/src/routes/media.ts` | Seller image uploads and storage |
 | `backend/src/lib/otp.ts`, `redis.ts`, `socket.ts` | External verification and multi-instance coordination |
 | `backend/prisma/schema.prisma`, `migrations/` | Persistence contract and ordered schema evolution |
 
@@ -41,18 +43,19 @@ The desktop platform scaffold directories remain in the repository but are not s
 
 A customer opens a business at a declared premises. Its storefront starts unapproved. An administrator reviews the application and real business details before the public catalog exposes it. Changes to sensitive business identity details require another review. Product removal archives availability so order history is preserved.
 
-Products support food and boutique attributes, shelf life, expiry, dispatch lead time, wholesale tiers, minimum order quantity, case-pack size, and finite stock. Store and product images currently use seller-supplied URLs; there is no integrated image upload, scanning, transformation, or moderation pipeline. Administrative verification is manual and does not establish regulatory compliance by itself.
+Products support food and boutique attributes, shelf life, expiry, dispatch lead time, wholesale tiers, minimum order quantity, case-pack size, and finite stock. Sellers can upload images to the API. The server checks size and file signatures and serves stored files through `/media/`. Production operators need durable storage, content moderation and backups. Business verification is manual.
 
 ## Checkout and Fulfillment
 
-1. The API verifies address ownership, seller approval/open state, same city and exact pincode, product ownership/availability, expiry, quantity rules, variants, and stock.
+1. The API verifies address ownership, seller approval/open state, city and delivery pincode coverage, product ownership/availability, expiry, quantity rules, variants, and stock. An empty delivery list defaults to the seller's own pincode.
 2. A quote computes authoritative totals and hashes the relevant request, items, address, and prices. Product prices are GST-inclusive; tax is extracted, not charged twice. Calculations round to integer paise, although existing monetary database columns remain floating-point and should migrate to integer minor units or fixed decimals before advanced settlement accounting.
 3. The customer confirms the quote. A UUID idempotency key and request hash prevent retrying the same checkout from creating a second order.
 4. A serializable PostgreSQL transaction conditionally reserves stock and creates the order, items, immutable address snapshot, and initial event. Stale prices and conflicting stock reservations fail instead of silently changing the purchase.
-5. Sellers explicitly move orders through PLACED, CONFIRMED, PREPARING, OUT_FOR_DELIVERY, and DELIVERED. Delivery requires acknowledgement that cash was collected. Cancellation restores finite stock once; customers can cancel only before confirmation.
-6. Authenticated sockets notify authorized users; clients can reload persisted events. Redis Pub/Sub is not a durable delivery guarantee. There is no synthetic courier movement, automatic status timer, or integrated dispatch fleet.
+5. Cash orders require cash confirmation on delivery. Online checkout requires a configured Razorpay account. A verified capture must match the saved link and expected amount before fulfillment. The API periodically reconciles unpaid orders and outstanding refunds. Each captured payment has its own refund record when a refund is due.
+6. Sellers move orders through PLACED, CONFIRMED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. Cancellation restores finite stock once. Customers can cancel only before confirmation. Delivery creates the seller's net ledger credit and an invoice number in the same transaction.
+7. The buyer inbox and order history persist updates in PostgreSQL. Authenticated sockets can relay active updates. The local preview uses seller-entered status changes and has no external push service or dispatch fleet.
 
-Current fee policy is coded in `lib/pricing.ts`: delivery and platform fees require operator approval before release. Single-seller COD checkout does not implement a payment ledger, commissions, payouts, GST invoice issuance, refunds, chargebacks, multi-seller carts, or nationwide logistics.
+Delivery and platform fees are calculated in `backend/src/lib/pricing.ts`. A seller ledger credit records earnings. Actual bank payouts, dispute handling and statutory review of the invoice template still require an operator.
 
 ## Security and Data Lifecycle
 

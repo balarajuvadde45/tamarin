@@ -2,8 +2,12 @@ import path from 'path';
 import dotenv from 'dotenv';
 
 // Always load backend/.env (works even if process is started from repo root)
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-dotenv.config(); // fallback: cwd .env
+if (process.env.DOTENV_CONFIG_PATH) {
+  dotenv.config({ path: process.env.DOTENV_CONFIG_PATH });
+} else {
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+  dotenv.config();
+}
 
 function required(name: string, value: string | undefined): string {
   if (!value || value.trim() === '' || value.includes('CHANGE_ME')) {

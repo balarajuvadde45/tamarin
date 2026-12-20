@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/order.dart';
 import '../../providers/order_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/empty_state.dart';
@@ -23,7 +24,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<OrderProvider>().loadOrders();
+      if (mounted) context.read<OrderProvider>().loadOrders();
     });
   }
 
@@ -40,6 +41,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
         title: const Text('My Orders'),
         actions: [
           IconButton(
+            tooltip: 'Recent order updates',
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => _showUpdates(context),
+          ),
+          IconButton(
+            tooltip: 'Refresh orders',
             onPressed: () => context.read<OrderProvider>().loadOrders(),
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -47,6 +54,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       ),
       body: orders.loading
           ? const Center(child: CircularProgressIndicator())
+          : orders.error != null
+          ? EmptyState(icon: Icons.refresh, title: orders.error!, actionLabel: 'Retry', onAction: () => orders.loadOrders())
           : orders.orders.isEmpty
           ? EmptyState(
               icon: Icons.receipt_long_outlined,
@@ -82,10 +91,49 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     const SizedBox(height: 10),
                     ...past.map((o) => _OrderCard(order: o)),
                   ],
+                  if (orders.hasMore) TextButton(onPressed: () => orders.loadOrders(more: true), child: const Text('Load more orders')),
                 ],
               ),
             ),
     );
+  }
+
+  Future<void> _showUpdates(BuildContext context) async {
+    final updates = context.read<ApiClient>().get('/api/buyer/notifications');
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheet) => FutureBuilder<Map<String, dynamic>>(
+        future: updates,
+        builder: (_, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text('Could not load updates. Try again later.'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final rows = snapshot.data!['notifications'] as List;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+            children: [
+              ListTile(title: Text('Recent order updates', style: Theme.of(sheet).textTheme.titleLarge)),
+              if (rows.isEmpty) const ListTile(title: Text('No updates yet')),
+              for (final row in rows)
+                ListTile(
+                  title: Text(row['message'] as String? ?? 'Order update'),
+                  subtitle: Text([
+                    if (row['orderId'] != null) Formatters.orderId(row['orderId'] as String),
+                    Formatters.dateTime(DateTime.parse(row['createdAt'] as String)),
+                  ].join(' · ')),
+                  onTap: row['orderId'] == null ? null : () => Navigator.pop(sheet, row['orderId'] as String),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    if (id != null && context.mounted) context.push('/order/$id');
   }
 }
 
@@ -233,8 +281,9 @@ class _OrderCard extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     const Spacer(),
-                    if (order.paymentMethod != 'COD' &&
-                        order.paymentStatus == 'PENDING')
+                    if (order.status == OrderStatus.placed &&
+                        order.paymentMethod != 'COD' &&
+                        ['PENDING', 'FAILED'].contains(order.paymentStatus))
                       FilledButton.icon(
                         onPressed: () => _payNow(context, order),
                         style: FilledButton.styleFrom(
@@ -269,22 +318,52 @@ class _OrderCard extends StatelessWidget {
   }
 }
 
-class OrderDetailScreen extends StatelessWidget {
+class OrderDetailScreen extends StatefulWidget {
   final String orderId;
 
   const OrderDetailScreen({super.key, required this.orderId});
 
   @override
+  State<OrderDetailScreen> createState() => _OrderDetailScreenState();
+}
+
+class _OrderDetailScreenState extends State<OrderDetailScreen> {
+  String? _requested;
+  bool _loading = false;
+
+  Future<void> _refresh(String key) async {
+    await context.read<OrderProvider>().refreshOrder(widget.orderId);
+    if (mounted && _requested == key) setState(() => _loading = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final order = context.watch<OrderProvider>().getById(orderId);
+    final auth = context.watch<AuthProvider>();
+    final key = '${auth.user?.id}/${widget.orderId}';
+    if (auth.isLoggedIn && key != _requested) {
+      _requested = key;
+      _loading = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _requested == key) _refresh(key);
+      });
+    }
+    final order = context.watch<OrderProvider>().getById(widget.orderId);
+    if ((auth.restoring || _loading) && order == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final pad = Responsive.contentPadding(context);
+    final back = context.canPop()
+        ? null
+        : BackButton(onPressed: () => context.go('/orders'));
 
     if (order == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Order')),
-        body: const EmptyState(
+        appBar: AppBar(leading: back, title: const Text('Order')),
+        body: EmptyState(
           icon: Icons.receipt_long_outlined,
-          title: 'Order not found',
+          title: 'Could not load this order',
+          actionLabel: 'Retry',
+          onAction: () => setState(() => _requested = null),
         ),
       );
     }
@@ -303,8 +382,14 @@ class OrderDetailScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: back,
         title: Text(Formatters.orderId(order.id)),
         actions: [
+          IconButton(
+            tooltip: 'Refresh order',
+            icon: const Icon(Icons.refresh),
+            onPressed: _loading ? null : () => setState(() => _requested = null),
+          ),
           if (order.status == OrderStatus.placed)
             TextButton(
               onPressed: () {
@@ -321,9 +406,18 @@ class OrderDetailScreen extends StatelessWidget {
                         child: const Text('No'),
                       ),
                       ElevatedButton(
-                        onPressed: () {
-                          context.read<OrderProvider>().cancelOrder(order.id);
+                        onPressed: () async {
+                          final orders = context.read<OrderProvider>();
                           Navigator.pop(ctx);
+                          try {
+                            await orders.cancelOrder(order.id);
+                          } on ApiException catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(e.message)),
+                            );
+                            await orders.refreshOrder(order.id);
+                          }
                         },
                         child: const Text('Yes, cancel'),
                       ),
@@ -549,15 +643,28 @@ class OrderDetailScreen extends StatelessWidget {
                         -order.discount,
                         color: AppColors.success,
                       ),
-                    _bill('Total paid', order.grandTotal, bold: true),
+                    _bill('Order total', order.grandTotal, bold: true),
                     const SizedBox(height: 8),
                     Text(
-                      'Paid via ${order.paymentMethod}',
+                      switch (order.paymentStatus) {
+                        'PAID' => order.paymentMethod == 'COD'
+                            ? 'Paid in cash on delivery'
+                            : 'Paid online',
+                        'REFUND_DUE' => 'Refund pending',
+                        'REFUNDED' => 'Refund completed',
+                        'CANCELLED' => 'Cancelled before payment',
+                        'FAILED' => 'Payment failed',
+                        _ => order.paymentMethod == 'COD'
+                            ? 'Cash due on delivery'
+                            : 'Online payment pending',
+                      },
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
                       ),
                     ),
+                    if (order.invoiceNumber != null)
+                      Text('Invoice ${order.invoiceNumber}'),
                   ],
                 ),
               ),
@@ -570,7 +677,7 @@ class OrderDetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Delivered to',
+                      'Delivery address',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
@@ -676,7 +783,7 @@ class OrderSuccessScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Your order ${Formatters.orderId(orderId)} is confirmed.\nThe home kitchen is preparing it.',
+                'Your order ${Formatters.orderId(orderId)} has been placed.\nCheck order details for payment and seller updates.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppColors.textSecondary,
