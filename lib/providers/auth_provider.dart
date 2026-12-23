@@ -11,10 +11,13 @@ import '../services/socket_service.dart';
 enum TamarinMode { buyer, seller }
 
 const _kTokenKey = 'tamarin_auth_token';
+const _kRefreshTokenKey = 'tamarin_refresh_token';
 
-/// Auth against Tamarin API — email, phone OTP, Google.
+/// Auth against Tamarin API — email, phone OTP, MFA, rotating refresh sessions.
 class AuthProvider extends ChangeNotifier {
-  AuthProvider(this._api, this._socket);
+  AuthProvider(this._api, this._socket) {
+    _api.setRefreshHandler(refreshAccessToken);
+  }
 
   final ApiClient _api;
   final SocketService _socket;
@@ -22,6 +25,8 @@ class AuthProvider extends ChangeNotifier {
 
   AppUser? _user;
   String? _token;
+  String? _refreshToken;
+  String? _pendingMfaToken;
   String? _vendorId;
   bool _isLoading = false;
   bool _backendOnline = false;
@@ -31,6 +36,8 @@ class AuthProvider extends ChangeNotifier {
 
   AppUser? get user => _user;
   String? get token => _token;
+  String? get pendingMfaToken => _pendingMfaToken;
+  bool get mfaChallengeActive => _pendingMfaToken != null;
   String? get vendorId => _vendorId;
   TamarinMode get mode => _mode;
   bool get isBuyerMode => _mode == TamarinMode.buyer;
@@ -191,7 +198,14 @@ class AuthProvider extends ChangeNotifier {
       await prefs.remove(_kTokenKey);
       if (kIsWeb) return;
       final saved = await _secureStorage.read(key: _kTokenKey);
-      if (saved == null || saved.isEmpty) return;
+      final savedRefresh = await _secureStorage.read(key: _kRefreshTokenKey);
+      if (savedRefresh != null && savedRefresh.isNotEmpty) {
+        _refreshToken = savedRefresh;
+      }
+      if (saved == null || saved.isEmpty) {
+        if (_refreshToken != null) await refreshAccessToken();
+        return;
+      }
       _token = saved;
       _api.setToken(saved);
       _socket.setToken(saved);
@@ -202,18 +216,35 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> _persistToken(String? token) async {
+  Future<void> _persistToken(String? token, [String? refreshToken]) async {
     try {
       if (kIsWeb) return;
       if (token == null || token.isEmpty) {
         await _secureStorage.delete(key: _kTokenKey);
+        await _secureStorage.delete(key: _kRefreshTokenKey);
       } else {
         await _secureStorage.write(key: _kTokenKey, value: token);
+        if (refreshToken != null && refreshToken.isNotEmpty) {
+          await _secureStorage.write(key: _kRefreshTokenKey, value: refreshToken);
+        }
       }
     } catch (_) {}
   }
 
   Future<void> _clearPersistedToken() => _persistToken(null);
+
+  /// Rotate refresh token to obtain a fresh access token.
+  Future<bool> refreshAccessToken() async {
+    final rt = _refreshToken;
+    if (rt == null || rt.isEmpty) return false;
+    try {
+      final res = await _api.post('/api/auth/refresh', body: {'refreshToken': rt});
+      await _applyAuth(res);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Send OTP to phone. Returns the delivery acknowledgement.
   Future<Map<String, dynamic>?> sendPhoneOtp(String phone) async {
@@ -346,16 +377,115 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _applyAuth(Map<String, dynamic> res) async {
+    if (res['mfaRequired'] == true && res['mfaToken'] is String) {
+      _pendingMfaToken = res['mfaToken'] as String;
+      notifyListeners();
+      return;
+    }
+    _pendingMfaToken = null;
     _token = res['token'] as String?;
+    if (res['refreshToken'] is String) {
+      _refreshToken = res['refreshToken'] as String;
+    }
     final userJson = res['user'] as Map<String, dynamic>?;
     if (userJson != null) {
       _user = userFromJson(userJson);
     }
     _api.setToken(_token);
     _socket.setToken(_token);
-    await _persistToken(_token);
+    await _persistToken(_token, _refreshToken);
     _socket.connect();
     await _refreshMe();
+  }
+
+  Future<bool> completeMfaLogin(String code) async {
+    final mfaToken = _pendingMfaToken;
+    if (mfaToken == null) return false;
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final res = await _api.post('/api/auth/mfa/login', body: {'mfaToken': mfaToken, 'code': code});
+      await _applyAuth(res);
+      return isLoggedIn;
+    } on ApiException catch (e) {
+      _error = e.message;
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void cancelMfaChallenge() {
+    _pendingMfaToken = null;
+    notifyListeners();
+  }
+
+  Future<bool> forgotPassword({String? email, String? phone}) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _api.post('/api/auth/forgot-password', body: {
+        if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      });
+      return true;
+    } on ApiException catch (e) {
+      _error = e.message;
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _api.post('/api/auth/reset-password', body: {
+        'email': email.trim(),
+        'otp': otp.trim(),
+        'newPassword': newPassword,
+      });
+      return true;
+    } on ApiException catch (e) {
+      _error = e.message;
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchSessions() async {
+    final res = await _api.get('/api/auth/sessions');
+    return (res['sessions'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<bool> revokeSession(String sessionId) async {
+    try {
+      await _api.delete('/api/auth/sessions/$sessionId');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> logoutAll() async {
+    try {
+      if (_token != null) await _api.post('/api/auth/logout-all');
+    } catch (_) {}
+    await _clearLocalSession();
   }
 
   Future<void> _refreshMe() async {
@@ -376,8 +506,21 @@ class AuthProvider extends ChangeNotifier {
   Future<void> refreshProfile() => _refreshMe();
 
   Future<void> logout() async {
+    try {
+      if (_token != null || _refreshToken != null) {
+        await _api.post('/api/auth/logout', body: {
+          if (_refreshToken != null) 'refreshToken': _refreshToken,
+        });
+      }
+    } catch (_) {}
+    await _clearLocalSession();
+  }
+
+  Future<void> _clearLocalSession() async {
     _user = null;
     _token = null;
+    _refreshToken = null;
+    _pendingMfaToken = null;
     _vendorId = null;
     _mode = TamarinMode.buyer;
     _api.setToken(null);

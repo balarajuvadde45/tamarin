@@ -65,10 +65,18 @@ class _ProductScreenState extends State<ProductScreen> {
         if (!wide)
           AspectRatio(
             aspectRatio: 1.2,
-            child: AppNetworkImage(
-              url: product.imageUrl,
-              placeholderIcon: Icons.fastfood_rounded,
-            ),
+            child: product.galleryImages.length > 1
+                ? PageView.builder(
+                    itemCount: product.galleryImages.length,
+                    itemBuilder: (_, idx) => AppNetworkImage(
+                      url: product.galleryImages[idx],
+                      placeholderIcon: Icons.fastfood_rounded,
+                    ),
+                  )
+                : AppNetworkImage(
+                    url: product.imageUrl,
+                    placeholderIcon: Icons.fastfood_rounded,
+                  ),
           ),
         Padding(
           padding: EdgeInsets.all(pad),
@@ -107,6 +115,73 @@ class _ProductScreenState extends State<ProductScreen> {
                 mrp: product.mrp,
                 fontSize: 20,
               ),
+              if (product.variants.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: product.variants.map((v) => ChoiceChip(
+                    label: Text(v.price != null ? '${v.label} · ₹${v.price!.toStringAsFixed(0)}' : v.label),
+                    selected: _selectedSize == (v.size ?? v.label),
+                    onSelected: (_) => setState(() => _selectedSize = v.size ?? v.label),
+                  )).toList(),
+                ),
+              ],
+              if (product.hasWholesalePricing || vendor?.acceptsWholesale == true) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.request_quote_outlined, size: 18),
+                  label: const Text('Request bulk quote'),
+                  onPressed: () async {
+                    if (!auth.isLoggedIn) {
+                      context.push('/login?next=/product/${product.id}');
+                      return;
+                    }
+                    final qtyCtrl = TextEditingController(text: '${product.minCartQuantity * 5}');
+                    final noteCtrl = TextEditingController();
+                    final api = context.read<ApiClient>();
+                    final sent = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Request bulk quote'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
+                            const SizedBox(height: 8),
+                            TextField(controller: noteCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes / target price (optional)')),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                          FilledButton(
+                            onPressed: () async {
+                              final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
+                              if (qty < 1) return;
+                              try {
+                                await api.post('/api/b2b/quotes', body: {
+                                  'productId': product.id,
+                                  'quantity': qty,
+                                  if (noteCtrl.text.trim().isNotEmpty) 'notes': noteCtrl.text.trim(),
+                                });
+                                if (ctx.mounted) Navigator.pop(ctx, true);
+                              } catch (e) {
+                                if (ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('$e')));
+                                }
+                              }
+                            },
+                            child: const Text('Send request'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (sent == true && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bulk quote request sent')));
+                    }
+                  },
+                ),
+              ],
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,

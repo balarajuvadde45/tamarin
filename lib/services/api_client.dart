@@ -18,10 +18,17 @@ class ApiClient {
 
   final http.Client _client;
   String? _token;
+  Future<bool> Function()? _onRefresh;
+  bool _refreshing = false;
 
   String? get token => _token;
 
   void setToken(String? token) => _token = token;
+
+  /// Optional callback invoked once on 401 responses to rotate the access token.
+  void setRefreshHandler(Future<bool> Function()? handler) {
+    _onRefresh = handler;
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) {
     final base = AppConfig.apiBaseUrl.replaceAll(RegExp(r'/$'), '');
@@ -42,15 +49,33 @@ class ApiClient {
     String path, {
     Map<String, String>? query,
   }) async {
-    return _request(_client.get(_uri(path, query), headers: _headers()));
+    return _requestWithRefresh(
+      path,
+      () => _client.get(_uri(path, query), headers: _headers()),
+    );
   }
 
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    return _request(
-      _client.post(
+    return _requestWithRefresh(
+      path,
+      () => _client.post(
+        _uri(path),
+        headers: _headers(jsonBody: true),
+        body: body == null ? null : jsonEncode(body),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> put(
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    return _requestWithRefresh(
+      path,
+      () => _client.put(
         _uri(path),
         headers: _headers(jsonBody: true),
         body: body == null ? null : jsonEncode(body),
@@ -62,8 +87,9 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    return _request(
-      _client.patch(
+    return _requestWithRefresh(
+      path,
+      () => _client.patch(
         _uri(path),
         headers: _headers(jsonBody: true),
         body: body == null ? null : jsonEncode(body),
@@ -72,7 +98,43 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> delete(String path) async {
-    return _request(_client.delete(_uri(path), headers: _headers()));
+    return _requestWithRefresh(
+      path,
+      () => _client.delete(_uri(path), headers: _headers()),
+    );
+  }
+
+  bool _canAttemptRefresh(String path) {
+    if (_onRefresh == null || _refreshing || _token == null || _token!.isEmpty) {
+      return false;
+    }
+    return !path.startsWith('/api/auth/login') &&
+        !path.startsWith('/api/auth/register') &&
+        !path.startsWith('/api/auth/refresh') &&
+        !path.startsWith('/api/auth/verify-otp') &&
+        !path.startsWith('/api/auth/mfa/login');
+  }
+
+  Future<Map<String, dynamic>> _requestWithRefresh(
+    String path,
+    Future<http.Response> Function() send,
+  ) async {
+    try {
+      return await _request(send());
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 && _canAttemptRefresh(path)) {
+        _refreshing = true;
+        try {
+          final refreshed = await _onRefresh!();
+          if (refreshed) {
+            return await _request(send());
+          }
+        } finally {
+          _refreshing = false;
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> _request(Future<http.Response> request) async {
@@ -91,9 +153,6 @@ class ApiClient {
   Map<String, dynamic> _decode(http.Response res) {
     Map<String, dynamic> json = {};
     if (res.body.trim().isEmpty) {
-      // 304-style responses carry no body. Live catalog data must never be
-      // served that way (etag is disabled server-side); treat any that slip
-      // through as a refresh so callers retry instead of showing nothing.
       if (res.statusCode == 304) {
         throw ApiException(
           res.statusCode,
@@ -122,9 +181,6 @@ class ApiClient {
     return json;
   }
 
-  /// Server errors arrive as `{ error: "..." }`, `{ error: { message } }`,
-  /// `{ message: "..." }` or zod `{ error: { formErrors: [...] } }` — extract
-  /// a user-safe string without ever throwing here.
   String _errorMessage(Map<String, dynamic> json, int statusCode) {
     final error = json['error'];
     if (error is String && error.isNotEmpty) return error;

@@ -419,8 +419,22 @@ Product productFromJson(Map<String, dynamic> j) {
     wholesaleTiers: _wholesaleTiersFromJson(j['wholesaleTiers']),
     colors:
         (j['colors'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+    variants: (j['variants'] as List? ?? [])
+        .whereType<Map>()
+        .map(
+          (v) => ProductVariant(
+            label: v['label']?.toString() ?? '',
+            size: v['size']?.toString(),
+            color: v['color']?.toString(),
+            sku: v['sku']?.toString(),
+            price: (v['price'] as num?)?.toDouble(),
+            stockQuantity: (v['stockQuantity'] as num?)?.toInt(),
+          ),
+        )
+        .toList(),
     material: j['material'] as String?,
     imageUrl: j['imageUrl'] as String? ?? '',
+    images: (j['images'] as List?)?.map((e) => e.toString()).toList() ?? const [],
     type: productTypeFromApi(j['type'] as String?),
     isVeg: j['isVeg'] as bool? ?? true,
     isAvailable: j['isAvailable'] as bool? ?? true,
@@ -461,6 +475,7 @@ AppUser userFromJson(Map<String, dynamic> j) {
     phone: j['phone'] as String? ?? '',
     avatarUrl: j['avatarUrl'] as String?,
     role: j['role'] as String? ?? 'CUSTOMER',
+    mfaEnabled: j['mfaEnabled'] as bool? ?? false,
     addresses: addresses,
     favoriteVendorIds: (j['favoriteVendorIds'] as List? ?? [])
         .map((e) => e.toString())
@@ -545,6 +560,11 @@ Order orderFromJson(Map<String, dynamic> j) {
       j['estimatedDelivery'] as String? ?? '',
     ),
     couponCode: j['couponCode'] as String?,
+    checkoutGroupId: j['checkoutGroupId'] as String?,
+    fulfillmentMode: j['fulfillmentMode'] as String? ?? 'LOCAL_DELIVERY',
+    scheduledFor: _dateFromJson(j['scheduledFor']),
+    invoiceRequired: j['invoiceRequired'] as bool? ?? false,
+    buyerGstin: j['buyerGstin'] as String?,
     riderLat: (j['riderLat'] as num?)?.toDouble(),
     riderLng: (j['riderLng'] as num?)?.toDouble(),
     vendorLat: (j['vendorLat'] as num?)?.toDouble(),

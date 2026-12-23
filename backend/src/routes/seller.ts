@@ -81,6 +81,15 @@ const productCreateSchema = z.object({
   price: z.number().positive(),
   mrp: z.number().positive().optional(),
   imageUrl: imageUrlSchema,
+  images: z.array(imageUrlSchema).max(10).default([]),
+  variants: z.array(z.object({
+    label: z.string().min(1).max(80),
+    size: z.string().max(40).optional(),
+    color: z.string().max(40).optional(),
+    sku: z.string().max(60).optional(),
+    price: z.number().positive().optional(),
+    stockQuantity: z.number().int().min(0).optional(),
+  })).max(50).default([]),
   type: productTypeSchema.default('FOOD'),
   isVeg: z.boolean().default(true),
   isAvailable: z.boolean().default(true),
@@ -233,7 +242,9 @@ sellerRouter.post('/products', async (req: AuthedRequest, res, next) => {
         name: body.name,
         description: body.description,
         price: body.price,
+        pricePaise: Math.round(body.price * 100),
         mrp: body.mrp,
+        mrpPaise: body.mrp != null ? Math.round(body.mrp * 100) : null,
         brandName: normalizeString(body.brandName),
         sku: normalizeString(body.sku),
         unitLabel: normalizeString(body.unitLabel),
@@ -258,8 +269,10 @@ sellerRouter.post('/products', async (req: AuthedRequest, res, next) => {
         dispatchTimeDays: body.dispatchTimeDays,
         wholesaleTiersJson: JSON.stringify(wholesaleTiers),
         colorsJson: JSON.stringify(body.colors),
+        variantsJson: JSON.stringify(body.variants),
         material: normalizeString(body.material),
         imageUrl: body.imageUrl,
+        imagesJson: JSON.stringify(body.images.length ? body.images : [body.imageUrl]),
         type: body.type as ProductType,
         isVeg: body.isVeg,
         isAvailable: body.isAvailable,
@@ -296,7 +309,9 @@ sellerRouter.patch('/products/:id', async (req: AuthedRequest, res, next) => {
         name: body.name,
         description: body.description,
         price: body.price,
+        ...(body.price !== undefined ? { pricePaise: Math.round(body.price * 100) } : {}),
         mrp: body.mrp === null ? null : body.mrp,
+        ...(body.mrp !== undefined ? { mrpPaise: body.mrp === null ? null : Math.round(body.mrp * 100) } : {}),
         brandName:
           body.brandName === undefined ? undefined : normalizeString(body.brandName),
         sku: body.sku === undefined ? undefined : normalizeString(body.sku),
@@ -352,6 +367,8 @@ sellerRouter.patch('/products/:id', async (req: AuthedRequest, res, next) => {
         material:
           body.material === undefined ? undefined : normalizeString(body.material),
         imageUrl: body.imageUrl,
+        ...(body.images !== undefined ? { imagesJson: JSON.stringify(body.images) } : {}),
+        ...(body.variants !== undefined ? { variantsJson: JSON.stringify(body.variants) } : {}),
         type: body.type as ProductType | undefined,
         isVeg: body.isVeg,
         isAvailable: body.isAvailable,
@@ -396,11 +413,16 @@ sellerRouter.get('/orders', async (req: AuthedRequest, res, next) => {
       res.status(404).json({ error: 'No storefront' });
       return;
     }
-    const status = req.query.status as string | undefined;
+    const rawStatus = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : undefined;
+    const status = rawStatus && ['PLACED', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'].includes(rawStatus)
+      ? (rawStatus as OrderStatus)
+      : undefined;
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
+    const cursor = typeof req.query.cursor === 'string' && req.query.cursor.trim() ? req.query.cursor.trim() : undefined;
     const orders = await prisma.order.findMany({
       where: {
         vendorId: vendor.id,
-        ...(status ? { status: status as OrderStatus } : {}),
+        ...(status ? { status } : {}),
       },
       include: {
         items: true,
@@ -408,9 +430,17 @@ sellerRouter.get('/orders', async (req: AuthedRequest, res, next) => {
         vendor: true,
         address: true,
       },
-      orderBy: { placedAt: 'desc' },
+      orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
-    res.json({ orders: orders.map(serializeOrder) });
+    const hasMore = orders.length > limit;
+    const page = hasMore ? orders.slice(0, limit) : orders;
+    res.json({
+      orders: page.map(serializeOrder),
+      hasMore,
+      nextCursor: hasMore ? page[page.length - 1].id : null,
+    });
   } catch (e) {
     next(e);
   }
@@ -467,6 +497,7 @@ sellerRouter.patch('/store', async (req: AuthedRequest, res, next) => {
       fssaiLicense: z.string().nullable().optional(),
       fssaiExpiry: z.coerce.date().nullable().optional(),
       bankAccountLast4: z.string().regex(/^\d{4}$/).nullable().optional(),
+      ifscCode: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Enter a valid 11-character IFSC code').nullable().optional(),
       fulfillmentModes: z.array(fulfillmentModeSchema).optional(),
       serviceablePincodes: z.array(z.string().regex(/^\d{6}$/)).max(200).optional(),
       serviceRadiusKm: z.number().positive().optional(),
@@ -522,6 +553,7 @@ sellerRouter.patch('/store', async (req: AuthedRequest, res, next) => {
         fssaiExpiry: body.fssaiExpiry === null ? null : body.fssaiExpiry,
         bankAccountLast4:
           body.bankAccountLast4 === null ? null : body.bankAccountLast4,
+        ifscCode: body.ifscCode === null ? null : body.ifscCode,
         fulfillmentModesJson:
           body.fulfillmentModes === undefined
             ? undefined

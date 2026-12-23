@@ -7,6 +7,7 @@ class AppUser {
   final String phone;
   final String? avatarUrl;
   final String role; // CUSTOMER | SELLER | ADMIN
+  final bool mfaEnabled;
   final List<Address> addresses;
   final List<String> favoriteVendorIds;
   final List<String> favoriteProductIds;
@@ -18,6 +19,7 @@ class AppUser {
     required this.phone,
     this.avatarUrl,
     this.role = 'CUSTOMER',
+    this.mfaEnabled = false,
     this.addresses = const [],
     this.favoriteVendorIds = const [],
     this.favoriteProductIds = const [],
@@ -40,6 +42,7 @@ class AppUser {
     String? phone,
     String? avatarUrl,
     String? role,
+    bool? mfaEnabled,
     List<Address>? addresses,
     List<String>? favoriteVendorIds,
     List<String>? favoriteProductIds,
@@ -51,6 +54,7 @@ class AppUser {
       phone: phone ?? this.phone,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       role: role ?? this.role,
+      mfaEnabled: mfaEnabled ?? this.mfaEnabled,
       addresses: addresses ?? this.addresses,
       favoriteVendorIds: favoriteVendorIds ?? this.favoriteVendorIds,
       favoriteProductIds: favoriteProductIds ?? this.favoriteProductIds,

@@ -395,7 +395,68 @@ class _LoginScreenState extends State<LoginScreen>
                 )
               : const Text('Sign in'),
         ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () => _showForgotPassword(auth),
+          child: const Text('Forgot password?'),
+        ),
       ],
+    );
+  }
+
+  Future<void> _showForgotPassword(AuthProvider auth) async {
+    final emailCtrl = TextEditingController(text: _emailController.text.trim());
+    final otpCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    bool otpSent = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Reset password'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Account email')),
+                if (otpSent) ...[
+                  const SizedBox(height: 8),
+                  TextField(controller: otpCtrl, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: '6-digit SMS code')),
+                  TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'New password (min 12 chars)')),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                if (!otpSent) {
+                  final ok = await auth.forgotPassword(email: emailCtrl.text.trim());
+                  if (ok) {
+                    setLocal(() => otpSent = true);
+                  } else if (ctx.mounted) {
+                    _toast(auth.error ?? 'Could not send code');
+                  }
+                } else {
+                  final ok = await auth.resetPassword(
+                    email: emailCtrl.text.trim(),
+                    otp: otpCtrl.text.trim(),
+                    newPassword: passCtrl.text,
+                  );
+                  if (ok && ctx.mounted) {
+                    Navigator.pop(ctx);
+                    _toast('Password updated. Sign in with your new password.');
+                  } else if (ctx.mounted) {
+                    _toast(auth.error ?? 'Reset failed');
+                  }
+                }
+              },
+              child: Text(otpSent ? 'Update password' : 'Send code'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -409,6 +470,38 @@ class _LoginScreenState extends State<LoginScreen>
     }
     final ok = await auth.loginWithEmail(email, pass);
     if (!mounted) return;
+    if (auth.mfaChallengeActive) {
+      final codeCtrl = TextEditingController();
+      final verified = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Two-factor code'),
+          content: TextField(
+            controller: codeCtrl,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            decoration: const InputDecoration(labelText: '6-digit authenticator code'),
+          ),
+          actions: [
+            TextButton(onPressed: () { auth.cancelMfaChallenge(); Navigator.pop(ctx, false); }, child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                final done = await auth.completeMfaLogin(codeCtrl.text.trim());
+                if (ctx.mounted) Navigator.pop(ctx, done);
+              },
+              child: const Text('Verify'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (verified == true) {
+        _goAfterLogin(context, auth);
+      } else {
+        _toast(auth.error ?? 'MFA verification failed');
+      }
+      return;
+    }
     if (ok) {
       _goAfterLogin(context, auth);
     } else {

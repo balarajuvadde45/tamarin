@@ -26,10 +26,21 @@ export async function initSocket(httpServer: HttpServer): Promise<Server> {
       const token = socket.handshake.auth?.token;
       if (typeof token !== 'string') return next(new Error('Unauthorized'));
       const payload = verifyToken(token);
+      if (payload.purpose === 'mfa') return next(new Error('Unauthorized'));
       const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-      if (!user || user.deletedAt) return next(new Error('Unauthorized'));
+      if (!user || user.deletedAt || (payload.tv != null && payload.tv !== user.tokenVersion)) {
+        return next(new Error('Unauthorized'));
+      }
+      if (payload.sid) {
+        const session = await prisma.session.findUnique({ where: { id: payload.sid } });
+        if (!session || session.revokedAt || session.expiresAt <= new Date()) {
+          return next(new Error('Unauthorized'));
+        }
+      }
       socket.data.userId = user.id;
       socket.data.token = token;
+      socket.data.sid = payload.sid;
+      socket.data.tv = payload.tv;
       next();
     } catch { next(new Error('Unauthorized')); }
   });
@@ -39,7 +50,16 @@ export async function initSocket(httpServer: HttpServer): Promise<Server> {
       try {
         verifyToken(socket.data.token);
         const user = await prisma.user.findUnique({ where: { id: socket.data.userId } });
-        if (!user || user.deletedAt) socket.disconnect(true);
+        if (!user || user.deletedAt || (socket.data.tv != null && socket.data.tv !== user.tokenVersion)) {
+          socket.disconnect(true);
+          return;
+        }
+        if (socket.data.sid) {
+          const session = await prisma.session.findUnique({ where: { id: socket.data.sid } });
+          if (!session || session.revokedAt || session.expiresAt <= new Date()) {
+            socket.disconnect(true);
+          }
+        }
       } catch { socket.disconnect(true); }
     }, 60_000);
     checkSession.unref();

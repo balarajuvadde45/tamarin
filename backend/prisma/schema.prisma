@@ -68,18 +68,61 @@ model User {
   avatarUrl    String?
   googleId     String?   @unique
   authProvider String    @default("email") // email | phone | google
+  mfaEnabled   Boolean   @default(false)
+  mfaSecretEnc String?
+  tokenVersion Int       @default(0)
   deletedAt    DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  addresses    Address[]
-  orders       Order[]   @relation("CustomerOrders")
-  vendor       Vendor?
-  favorites    Favorite[]
-  reviews      Review[]
+  addresses           Address[]
+  orders              Order[]               @relation("CustomerOrders")
+  vendor              Vendor?
+  favorites           Favorite[]
+  reviews             Review[]
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  businessProfile     BusinessBuyerProfile?
+  bulkQuotes          BulkQuoteRequest[]
+  returnRequests      ReturnRequest[]
+  supportTickets      SupportTicket[]
+  supportMessages     SupportMessage[]
+  couponRedemptions   CouponRedemption[]
+  reviewReports       ReviewReport[]
+  mediaAssets         MediaAsset[]
 
   @@index([phone])
   @@index([email])
+}
+
+model Session {
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String    @unique
+  userAgent  String?
+  ipAddress  String?
+  lastUsedAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model Address {
@@ -100,70 +143,81 @@ model Address {
 }
 
 model ShopCategory {
-  id          String @id
+  id          String  @id
   name        String
   description String
   iconKey     String
   colorHex    String
   imageUrl    String
-  vendorCount Int    @default(0)
-  sortOrder   Int    @default(0)
+  parentId    String?
+  isActive    Boolean @default(true)
+  vendorCount Int     @default(0)
+  sortOrder   Int     @default(0)
 
+  parent   ShopCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children ShopCategory[] @relation("CategoryTree")
   products Product[]
+
+  @@index([parentId, sortOrder])
 }
 
 model Vendor {
-  id               String     @id @default(uuid())
-  ownerId          String?    @unique
-  name             String
-  tagline          String
-  description      String
-  imageUrl         String
-  coverUrl         String
-  type             VendorType
-  rating           Float      @default(0)
-  reviewCount      Int        @default(0)
-  deliveryTimeMins Int        @default(40)
-  distanceKm       Float      @default(2.0)
-  area             String
-  city             String     @default("Hyderabad")
-  businessAddress  String?
-  pincode          String?
-  premisesType     String     @default("BUSINESS_PLACE")
-  supportPhone     String?
-  supportEmail     String?
-  gstin            String?
-  pan              String?
-  fssaiLicense     String?
-  fssaiExpiry      DateTime?
-  kycStatus        String     @default("PENDING") // PENDING | VERIFIED | REJECTED
-  bankAccountLast4 String?
-  bankVerified     Boolean    @default(false)
-  fulfillmentModesJson String @default("[\"LOCAL_DELIVERY\"]")
-  serviceablePincodesJson String @default("[]")
-  commissionRate   Float      @default(0) // percent of item total; 0 uses platform default
-  serviceRadiusKm  Float      @default(5)
-  gstInvoiceAvailable Boolean @default(false)
-  acceptsWholesale Boolean    @default(false)
-  categoriesJson   String     @default("[]")
-  tagsJson         String     @default("[]")
-  isOpen           Boolean    @default(true)
-  isPureVeg        Boolean    @default(false)
-  freeDelivery     Boolean    @default(false)
-  minOrder         Float?
-  offerText        String?
-  orderCount       Int        @default(0)
-  lat              Float      @default(17.4486)
-  lng              Float      @default(78.3908)
-  isApproved       Boolean    @default(false)
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  id                      String     @id @default(uuid())
+  ownerId                 String?    @unique
+  name                    String
+  tagline                 String
+  description             String
+  imageUrl                String
+  coverUrl                String
+  type                    VendorType
+  rating                  Float      @default(0)
+  reviewCount             Int        @default(0)
+  deliveryTimeMins        Int        @default(40)
+  distanceKm              Float      @default(2.0)
+  area                    String
+  city                    String     @default("Hyderabad")
+  businessAddress         String?
+  pincode                 String?
+  premisesType            String     @default("BUSINESS_PLACE")
+  supportPhone            String?
+  supportEmail            String?
+  gstin                   String?
+  pan                     String?
+  fssaiLicense            String?
+  fssaiExpiry             DateTime?
+  kycStatus               String     @default("PENDING") // PENDING | VERIFIED | REJECTED
+  bankAccountLast4        String?
+  ifscCode                String?
+  bankVerified            Boolean    @default(false)
+  fulfillmentModesJson    String     @default("[\"LOCAL_DELIVERY\"]")
+  serviceablePincodesJson String     @default("[]")
+  commissionRate          Float      @default(0) // percent of item total; 0 uses platform default
+  serviceRadiusKm         Float      @default(5)
+  gstInvoiceAvailable     Boolean    @default(false)
+  acceptsWholesale        Boolean    @default(false)
+  categoriesJson          String     @default("[]")
+  tagsJson                String     @default("[]")
+  isOpen                  Boolean    @default(true)
+  isPureVeg               Boolean    @default(false)
+  freeDelivery            Boolean    @default(false)
+  minOrder                Float?
+  offerText               String?
+  orderCount              Int        @default(0)
+  lat                     Float      @default(17.4486)
+  lng                     Float      @default(78.3908)
+  isApproved              Boolean    @default(false)
+  createdAt               DateTime   @default(now())
+  updatedAt               DateTime   @updatedAt
 
-  owner    User?     @relation(fields: [ownerId], references: [id])
-  products Product[]
-  orders   Order[]
-  reviews  Review[]
-  ledger   SellerLedgerEntry[]
+  owner          User?               @relation(fields: [ownerId], references: [id])
+  products       Product[]
+  orders         Order[]
+  reviews        Review[]
+  ledger         SellerLedgerEntry[]
+  payouts        SellerPayout[]
+  coupons        Coupon[]
+  returnRequests ReturnRequest[]
+  bulkQuotes     BulkQuoteRequest[]
 
   @@index([isApproved, city])
   @@index([type, city])
@@ -174,54 +228,59 @@ model Vendor {
 }
 
 model Product {
-  id           String      @id @default(uuid())
-  vendorId     String
-  categoryId   String?
-  name         String
-  description  String
-  price        Float
-  mrp          Float?
-  brandName    String?
-  sku          String?
-  unitLabel    String?
-  minOrderQuantity Int @default(1)
-  casePackQuantity Int?
-  maxOrderQuantity Int?
-  stockQuantity    Int?
-  hsnCode      String?
-  gstRate      Float?
-  batchNumber  String?
-  manufactureDate DateTime?
-  expiryDate   DateTime?
-  shelfLifeDays Int?
-  manufacturerName String?
-  packerName   String?
-  originCountry String? @default("India")
-  fssaiLicense String?
-  isReturnable Boolean @default(false)
-  returnWindowDays Int?
-  madeToOrder  Boolean @default(false)
-  dispatchTimeDays Int?
-  wholesaleTiersJson String @default("[]")
-  colorsJson   String @default("[]")
-  material     String?
-  imageUrl     String
-  type         ProductType @default(FOOD)
-  isVeg        Boolean     @default(true)
-  isAvailable  Boolean     @default(true)
-  rating       Float       @default(0)
-  reviewCount  Int         @default(0)
-  tagsJson     String      @default("[]")
-  prepTimeMins Int?
-  sizesJson    String      @default("[]")
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id                 String      @id @default(uuid())
+  vendorId           String
+  categoryId         String?
+  name               String
+  description        String
+  price              Float
+  pricePaise         Int?
+  mrp                Float?
+  mrpPaise           Int?
+  brandName          String?
+  sku                String?
+  unitLabel          String?
+  minOrderQuantity   Int         @default(1)
+  casePackQuantity   Int?
+  maxOrderQuantity   Int?
+  stockQuantity      Int?
+  hsnCode            String?
+  gstRate            Float?
+  batchNumber        String?
+  manufactureDate    DateTime?
+  expiryDate         DateTime?
+  shelfLifeDays      Int?
+  manufacturerName   String?
+  packerName         String?
+  originCountry      String?     @default("India")
+  fssaiLicense       String?
+  isReturnable       Boolean     @default(false)
+  returnWindowDays   Int?
+  madeToOrder        Boolean     @default(false)
+  dispatchTimeDays   Int?
+  wholesaleTiersJson String      @default("[]")
+  colorsJson         String      @default("[]")
+  variantsJson       String      @default("[]")
+  material           String?
+  imageUrl           String
+  imagesJson         String      @default("[]")
+  type               ProductType @default(FOOD)
+  isVeg              Boolean     @default(true)
+  isAvailable        Boolean     @default(true)
+  rating             Float       @default(0)
+  reviewCount        Int         @default(0)
+  tagsJson           String      @default("[]")
+  prepTimeMins       Int?
+  sizesJson          String      @default("[]")
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
 
-  vendor   Vendor        @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-  category ShopCategory? @relation(fields: [categoryId], references: [id])
-  items    OrderItem[]
-  favorites Favorite[]
-  reviews  Review[]
+  vendor     Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  category   ShopCategory?      @relation(fields: [categoryId], references: [id])
+  items      OrderItem[]
+  favorites  Favorite[]
+  reviews    Review[]
+  bulkQuotes BulkQuoteRequest[]
 
   @@index([isAvailable, name])
   @@index([vendorId, isAvailable])
@@ -261,38 +320,51 @@ model Order {
   paidAt            DateTime?
   refundAmount      Float?
   invoiceNumber     String?       @unique
-  itemTotal         Float
-  deliveryFee       Float
-  platformFee       Float
-  tax               Float
-  discount          Float         @default(0)
-  grandTotal        Float
-  couponCode        String?
-  fulfillmentMode   String        @default("LOCAL_DELIVERY")
-  invoiceRequired   Boolean       @default(false)
-  buyerGstin        String?
-  sellerGstin       String?
-  deliveryPartner   String?
-  riderLat          Float?
-  riderLng          Float?
-  estimatedDelivery DateTime?
-  placedAt          DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
-  notes             String?
-  idempotencyKey    String?
-  requestHash       String?
+  itemTotal           Float
+  itemTotalPaise      Int?
+  deliveryFee         Float
+  deliveryFeePaise    Int?
+  platformFee         Float
+  platformFeePaise    Int?
+  tax                 Float
+  taxPaise            Int?
+  discount            Float         @default(0)
+  discountPaise       Int?
+  grandTotal          Float
+  grandTotalPaise     Int?
+  couponCode          String?
+  checkoutGroupId     String?
+  fulfillmentMode     String        @default("LOCAL_DELIVERY")
+  scheduledFor        DateTime?
+  deliveryDistanceKm  Float?
+  invoiceRequired     Boolean       @default(false)
+  buyerGstin          String?
+  sellerGstin         String?
+  deliveryPartner     String?
+  riderLat            Float?
+  riderLng            Float?
+  estimatedDelivery   DateTime?
+  placedAt            DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  notes               String?
+  idempotencyKey      String?
+  requestHash         String?
   addressSnapshotJson String?
 
   @@unique([customerId, idempotencyKey])
   @@index([customerId, placedAt])
   @@index([vendorId, status, placedAt])
+  @@index([checkoutGroupId])
 
-  customer User      @relation("CustomerOrders", fields: [customerId], references: [id])
-  vendor   Vendor    @relation(fields: [vendorId], references: [id])
-  address  Address   @relation(fields: [addressId], references: [id])
-  items    OrderItem[]
-  refunds  PaymentRefund[]
-  events   OrderEvent[]
+  customer          User               @relation("CustomerOrders", fields: [customerId], references: [id])
+  vendor            Vendor             @relation(fields: [vendorId], references: [id])
+  address           Address            @relation(fields: [addressId], references: [id])
+  items             OrderItem[]
+  refunds           PaymentRefund[]
+  events            OrderEvent[]
+  couponRedemptions CouponRedemption[]
+  returnRequests    ReturnRequest[]
+  supportTickets    SupportTicket[]
 }
 
 model PaymentRefund {
@@ -314,18 +386,21 @@ model OrderItem {
   productName         String
   productImage        String
   unitPrice           Float
+  unitPricePaise      Int?
   quantity            Int
   unitLabel           String?
   hsnCode             String?
   gstRate             Float?
-  lineTax             Float       @default(0)
+  lineTax             Float   @default(0)
+  lineTaxPaise        Int?
   selectedSize        String?
   specialInstructions String?
   isVeg               Boolean @default(true)
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
-  review  Review?
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product        Product         @relation(fields: [productId], references: [id])
+  review         Review?
+  returnRequests ReturnRequest[]
 }
 
 model OrderEvent {
@@ -352,14 +427,42 @@ model Banner {
 }
 
 model Coupon {
+  id           String    @id @default(uuid())
+  code         String    @unique
+  type         String // PERCENT | FLAT
+  value        Float
+  maxDiscount  Float?
+  minOrder     Float     @default(0)
+  vendorId     String?
+  startsAt     DateTime?
+  endsAt       DateTime?
+  usageLimit   Int?
+  usedCount    Int       @default(0)
+  perUserLimit Int?
+  isActive     Boolean   @default(true)
+  description  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+
+  vendor      Vendor?            @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  redemptions CouponRedemption[]
+}
+
+model CouponRedemption {
   id            String   @id @default(uuid())
-  code          String   @unique
-  type          String // PERCENT | FLAT
-  value         Float
-  maxDiscount   Float?
-  minOrder      Float    @default(0)
-  isActive      Boolean  @default(true)
-  description   String?
+  couponId      String
+  userId        String
+  orderId       String
+  discountPaise Int
+  createdAt     DateTime @default(now())
+
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, orderId])
+  @@index([couponId, userId])
+  @@index([orderId])
 }
 
 /// Verified-purchase product review. One review per delivered order line.
@@ -377,47 +480,208 @@ model Review {
   moderationNote  String?
   createdAt       DateTime @default(now())
 
-  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
-  vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  vendor    Vendor         @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderItem OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  reports   ReviewReport[]
 
   @@index([productId, isHidden, createdAt])
   @@index([vendorId, isHidden])
   @@index([userId, createdAt])
 }
 
+model ReviewReport {
+  id             String   @id @default(uuid())
+  reviewId       String
+  userId         String
+  reason         String
+  status         String   @default("OPEN") // OPEN | DISMISSED | HIDDEN
+  resolvedBy     String?
+  resolutionNote String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, userId])
+  @@index([status, createdAt])
+}
+
 /// Seller settlement ledger. Credits accrue when an order is delivered; payouts are negative entries.
 model SellerLedgerEntry {
-  id        String   @id @default(uuid())
-  vendorId  String
-  orderId   String?
-  type      String   // ORDER_EARNING | PAYOUT | ADJUSTMENT
-  amount    Float    // positive credit, negative debit
-  note      String?
-  createdAt DateTime @default(now())
+  id          String   @id @default(uuid())
+  vendorId    String
+  orderId     String?
+  type        String   // ORDER_EARNING | PAYOUT | ADJUSTMENT
+  amount      Float    // positive credit, negative debit
+  amountPaise Int?
+  note        String?
+  createdAt   DateTime @default(now())
 
   vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
   @@index([vendorId, createdAt])
 }
 
+model SellerPayout {
+  id               String    @id @default(uuid())
+  vendorId         String
+  amountPaise      Int
+  status           String    @default("REQUESTED") // REQUESTED | PROCESSING | PAID | FAILED
+  bankAccountLast4 String?
+  ifscCode         String?
+  providerRef      String?
+  note             String?
+  requestedAt      DateTime  @default(now())
+  processedAt      DateTime?
+  processedBy      String?
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, requestedAt])
+  @@index([status, requestedAt])
+}
+
+model ReturnRequest {
+  id                String   @id @default(uuid())
+  orderId           String
+  orderItemId       String
+  userId            String
+  vendorId          String
+  type              String   @default("RETURN") // RETURN | REPLACEMENT
+  reason            String
+  description       String?
+  quantity          Int
+  status            String   @default("REQUESTED") // REQUESTED | APPROVED | REJECTED | PICKED_UP | REFUNDED | REPLACED | CLOSED
+  sellerNote        String?
+  refundAmountPaise Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([vendorId, status, createdAt])
+  @@index([orderId])
+}
+
+model SupportTicket {
+  id         String   @id @default(uuid())
+  userId     String
+  orderId    String?
+  subject    String
+  category   String   @default("ORDER") // ORDER | PAYMENT | REFUND | ACCOUNT | SELLER | OTHER
+  status     String   @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED | CLOSED
+  priority   String   @default("NORMAL") // LOW | NORMAL | HIGH
+  assignedTo String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order    Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  messages SupportMessage[]
+
+  @@index([userId, createdAt])
+  @@index([status, updatedAt])
+}
+
+model SupportMessage {
+  id         String   @id @default(uuid())
+  ticketId   String
+  senderId   String
+  senderRole String
+  body       String
+  createdAt  DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}
+
+model BusinessBuyerProfile {
+  id              String    @id @default(uuid())
+  userId          String    @unique
+  companyName     String
+  gstin           String?
+  pan             String?
+  businessType    String    @default("RETAILER") // RETAILER | RESTAURANT | DISTRIBUTOR | CORPORATE | OTHER
+  billingAddress  String?
+  creditRequested Boolean   @default(false)
+  verifiedStatus  String    @default("PENDING") // PENDING | VERIFIED | REJECTED
+  verifiedAt      DateTime?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BulkQuoteRequest {
+  id                    String    @id @default(uuid())
+  buyerId               String
+  vendorId              String
+  productId             String
+  quantity              Int
+  targetPricePaise      Int?
+  notes                 String?
+  status                String    @default("OPEN") // OPEN | QUOTED | ACCEPTED | REJECTED | EXPIRED
+  sellerReplyPricePaise Int?
+  sellerNote            String?
+  expiresAt             DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  buyer   User    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  vendor  Vendor  @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([buyerId, createdAt])
+  @@index([vendorId, status, createdAt])
+}
+
+model MediaAsset {
+  id          String   @id @default(uuid())
+  ownerId     String
+  vendorId    String?
+  storageKey  String   @unique
+  provider    String   @default("local") // local | s3
+  url         String
+  contentType String
+  byteSize    Int
+  sha256      String
+  status      String   @default("ACTIVE") // ACTIVE | FLAGGED | REMOVED
+  createdAt   DateTime @default(now())
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([status, createdAt])
+}
+
 /// Durable notification queue. Delivery worker sends when channel credentials are configured.
 model NotificationOutbox {
-  id          String    @id @default(uuid())
-  userId      String?
-  orderId     String?
-  channel     String    // IN_APP | PUSH | EMAIL
-  template    String
-  payloadJson String    @default("{}")
-  status      String    @default("PENDING") // PENDING | SENT | FAILED
-  attempts    Int       @default(0)
-  sentAt      DateTime?
-  failedAt    DateTime?
-  lastError   String?
-  createdAt   DateTime  @default(now())
+  id            String    @id @default(uuid())
+  userId        String?
+  orderId       String?
+  channel       String    // IN_APP | PUSH | EMAIL | WHATSAPP
+  template      String
+  payloadJson   String    @default("{}")
+  status        String    @default("PENDING") // PENDING | PROCESSING | SENT | FAILED
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime?
+  sentAt        DateTime?
+  failedAt      DateTime?
+  lastError     String?
+  createdAt     DateTime  @default(now())
 
   @@index([status, createdAt])
+  @@index([status, nextAttemptAt])
   @@index([sentAt])
   @@index([userId, createdAt])
 }

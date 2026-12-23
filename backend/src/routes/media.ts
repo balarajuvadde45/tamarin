@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { createHash } from 'crypto';
-import fs from 'fs';
-import path from 'path';
 import { z } from 'zod';
 import { env } from '../lib/env';
-import { AuthedRequest, requireAuth, requireSellerAccess } from '../middleware/auth';
+import { prisma } from '../lib/prisma';
+import { getMediaStorage, localUploadDir } from '../lib/storage';
+import { AuthedRequest, requireAuth, requireRole, requireSellerAccess } from '../middleware/auth';
 
 export const mediaRouter = Router();
 
@@ -17,14 +17,12 @@ const EXT_BY_MAGIC: { type: string; ext: string; test: (b: Buffer) => boolean }[
 ];
 
 export function uploadDir(): string {
-  return env.uploadDir || path.resolve(__dirname, '../../uploads');
+  return localUploadDir();
 }
 
 /**
- * Seller image upload. The body is JSON with base64 image bytes so it passes
- * the shared JSON parser and rate limiter; the magic bytes decide the type,
- * never the client-declared content type. Files are served from /media.
- * Swap UPLOAD_DIR to object-storage mount points without changing callers.
+ * Seller image upload with pluggable storage (local disk or S3-compatible),
+ * magic-byte validation, per-user upload quota, and MediaAsset tracking.
  */
 mediaRouter.post('/upload', requireAuth, requireSellerAccess(), async (req: AuthedRequest, res, next) => {
   try {
@@ -39,13 +37,63 @@ mediaRouter.post('/upload', requireAuth, requireSellerAccess(), async (req: Auth
     const kind = EXT_BY_MAGIC.find(k => k.test(bytes.subarray(0, 16)));
     if (!kind) throw Object.assign(new Error('Only JPEG, PNG, WebP or GIF images are accepted'), { status: 415 });
 
-    const dir = uploadDir();
-    await fs.promises.mkdir(dir, { recursive: true });
+    const usage = await prisma.mediaAsset.aggregate({
+      where: { ownerId: req.user!.sub, status: { not: 'REMOVED' } },
+      _sum: { byteSize: true },
+    });
+    if ((usage._sum.byteSize ?? 0) + bytes.length > env.maxUploadBytesPerUser) {
+      throw Object.assign(new Error('Upload storage quota exceeded'), { status: 413 });
+    }
+
     const digest = createHash('sha256').update(bytes).digest('hex').slice(0, 20);
     const safe = input.filename.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, 60) || 'image';
-    const name = `${digest}-${safe}.${kind.ext}`;
-    await fs.promises.writeFile(path.join(dir, name), bytes, { mode: 0o644 });
-    const base = env.mediaBaseUrl || `${req.protocol}://${req.get('host') ?? 'localhost'}`;
-    res.status(201).json({ url: `${base.replace(/\/$/, '')}/media/${name}`, bytes: bytes.length, contentType: kind.type });
+    const key = `${digest}-${safe}.${kind.ext}`;
+    const storage = getMediaStorage();
+    const fallbackBase = `${req.protocol}://${req.get('host') ?? 'localhost'}`;
+    const stored = await storage.put(key, bytes, kind.type, fallbackBase);
+
+    const vendor = await prisma.vendor.findUnique({ where: { ownerId: req.user!.sub }, select: { id: true } });
+    const asset = await prisma.mediaAsset.upsert({
+      where: { storageKey: stored.storageKey },
+      update: { url: stored.url, status: 'ACTIVE' },
+      create: {
+        ownerId: req.user!.sub,
+        vendorId: vendor?.id ?? null,
+        storageKey: stored.storageKey,
+        provider: stored.provider,
+        url: stored.url,
+        contentType: stored.contentType,
+        byteSize: stored.bytes,
+        sha256: stored.sha256,
+      },
+    });
+    res.status(201).json({
+      id: asset.id,
+      url: stored.url,
+      bytes: stored.bytes,
+      contentType: stored.contentType,
+      provider: stored.provider,
+    });
+  } catch (e) { next(e); }
+});
+
+mediaRouter.delete('/:id', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const asset = await prisma.mediaAsset.findUnique({ where: { id: String(req.params.id) } });
+    if (!asset) { res.status(404).json({ error: 'Media asset not found' }); return; }
+    if (asset.ownerId !== req.user!.sub && req.user!.role !== 'ADMIN') {
+      res.status(403).json({ error: 'Forbidden' }); return;
+    }
+    await getMediaStorage().remove(asset.storageKey);
+    await prisma.mediaAsset.update({ where: { id: asset.id }, data: { status: 'REMOVED' } });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+mediaRouter.patch('/:id/moderate', requireAuth, requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const { status } = z.object({ status: z.enum(['ACTIVE', 'FLAGGED', 'REMOVED']) }).parse(req.body);
+    const asset = await prisma.mediaAsset.update({ where: { id: String(req.params.id) }, data: { status } });
+    res.json({ asset });
   } catch (e) { next(e); }
 });

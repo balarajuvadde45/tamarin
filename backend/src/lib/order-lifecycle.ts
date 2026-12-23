@@ -90,19 +90,31 @@ async function transitionInTransaction(
           data: { stockQuantity: { increment: item.quantity } },
         });
       }
+      const redemptions = await tx.couponRedemption.findMany({ where: { orderId: order.id } });
+      for (const redemption of redemptions) {
+        await tx.coupon.updateMany({
+          where: { id: redemption.couponId, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+      }
+      if (redemptions.length) {
+        await tx.couponRedemption.deleteMany({ where: { orderId: order.id } });
+      }
     }
 
     if (status === 'DELIVERED') {
       // Seller settlement ledger: seller keeps the item total minus commission.
       const rate = commissionRateFor(order.vendor.commissionRate);
-      const commission = Math.round(order.itemTotal * rate) / 100;
-      const earning = Math.round((order.itemTotal - commission) * 100) / 100;
-      if (earning > 0) {
+      const itemPaise = order.itemTotalPaise ?? Math.round(order.itemTotal * 100);
+      const commissionPaise = Math.round((itemPaise * rate) / 100);
+      const earningPaise = itemPaise - commissionPaise;
+      if (earningPaise > 0) {
         await tx.sellerLedgerEntry.create({
           data: {
             vendorId: order.vendorId, orderId: order.id, type: 'ORDER_EARNING',
-            amount: earning,
-            note: `Order ${order.id.slice(0, 8)} (commission ${rate}%: Rs ${commission.toFixed(2)})`,
+            amount: earningPaise / 100,
+            amountPaise: earningPaise,
+            note: `Order ${order.id.slice(0, 8)} (commission ${rate}%: Rs ${(commissionPaise / 100).toFixed(2)})`,
           },
         });
       }

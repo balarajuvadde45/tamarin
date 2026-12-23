@@ -21,9 +21,15 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
+  final _couponCtrl = TextEditingController();
+  final _gstinCtrl = TextEditingController();
   Address? _selectedAddress;
   bool _placing = false;
+  bool _applyingCoupon = false;
   String _paymentMethod = 'COD';
+  String _fulfillmentMode = 'LOCAL_DELIVERY';
+  DateTime? _scheduledFor;
+  bool _invoiceRequired = false;
   bool _onlineAvailable = false;
 
   @override
@@ -32,12 +38,49 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _loadPaymentMethods();
   }
 
+  @override
+  void dispose() {
+    _couponCtrl.dispose();
+    _gstinCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadPaymentMethods() async {
     try {
       final result = await context.read<ApiClient>().get('/api/orders/payment-methods');
       if (mounted) setState(() => _onlineAvailable = (result['methods'] as List).contains('UPI'));
     } on ApiException {
       // Cash on delivery remains available when the methods request fails.
+    }
+  }
+
+  Future<void> _applyCoupon() async {
+    final cart = context.read<CartProvider>();
+    final code = _couponCtrl.text.trim().toUpperCase();
+    if (code.isEmpty || cart.vendorId == null) return;
+    setState(() => _applyingCoupon = true);
+    try {
+      final res = await context.read<ApiClient>().post(
+        '/api/coupons/validate',
+        body: {
+          'code': code,
+          'vendorId': cart.vendorId,
+          'itemTotal': cart.itemTotal,
+        },
+      );
+      final discount = (res['discount'] as num?)?.toDouble() ?? 0;
+      cart.applyCoupon(code, discount);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Coupon $code applied!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _applyingCoupon = false);
     }
   }
 
@@ -206,6 +249,117 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               }),
             const SizedBox(height: 20),
             const Text(
+              'Fulfillment & scheduling',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'LOCAL_DELIVERY', icon: Icon(Icons.delivery_dining_rounded), label: Text('Delivery')),
+                ButtonSegment(value: 'SELF_PICKUP', icon: Icon(Icons.storefront_rounded), label: Text('Store pickup')),
+              ],
+              selected: {_fulfillmentMode},
+              onSelectionChanged: (s) => setState(() => _fulfillmentMode = s.first),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_rounded, color: AppColors.primary),
+              title: Text(
+                _scheduledFor == null
+                    ? 'Deliver / ready ASAP'
+                    : 'Scheduled: ${Formatters.dateTime(_scheduledFor!)}',
+              ),
+              trailing: TextButton(
+                onPressed: () async {
+                  if (_scheduledFor != null) {
+                    setState(() => _scheduledFor = null);
+                    return;
+                  }
+                  final date = await showDatePicker(
+                    context: context,
+                    initialDate: DateTime.now().add(const Duration(hours: 2)),
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(const Duration(days: 14)),
+                  );
+                  if (date == null || !context.mounted) return;
+                  final time = await showTimePicker(
+                    context: context,
+                    initialTime: const TimeOfDay(hour: 12, minute: 0),
+                  );
+                  if (time == null || !mounted) return;
+                  setState(() {
+                    _scheduledFor = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+                  });
+                },
+                child: Text(_scheduledFor == null ? 'Schedule' : 'Clear'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Coupon code',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _couponCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter promo code',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (cart.couponCode != null)
+                  OutlinedButton(
+                    onPressed: () {
+                      cart.removeCoupon();
+                      _couponCtrl.clear();
+                    },
+                    child: const Text('Remove'),
+                  )
+                else
+                  FilledButton(
+                    onPressed: _applyingCoupon ? null : _applyCoupon,
+                    child: Text(_applyingCoupon ? '...' : 'Apply'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _invoiceRequired,
+                      onChanged: (v) => setState(() => _invoiceRequired = v),
+                      title: const Text('Request GST tax invoice', style: TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: const Text('Optional for business / B2B buyers', style: TextStyle(fontSize: 12)),
+                    ),
+                    if (_invoiceRequired)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: TextField(
+                          controller: _gstinCtrl,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: const InputDecoration(
+                            labelText: 'Buyer GSTIN (15 characters, optional)',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
               'Payment method',
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
             ),
@@ -234,11 +388,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: Column(
                   children: [
                     _row('Items (${cart.itemCount})', cart.itemTotal),
-                    _row('Delivery', cart.deliveryFee),
+                    _row('Delivery', _fulfillmentMode == 'SELF_PICKUP' ? 0 : cart.deliveryFee),
                     _row('Platform fee', cart.platformFee),
                     if (cart.couponDiscount > 0)
                       _row(
-                        'Discount',
+                        'Discount (${cart.couponCode ?? ''})',
                         -cart.couponDiscount,
                         color: AppColors.success,
                       ),
@@ -260,6 +414,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   onTap: () => context.push('/legal/terms'),
                   child: const Text(
                     'Terms',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Text(
+                  ', ',
+                  style: TextStyle(fontSize: 11, color: AppColors.textHint),
+                ),
+                GestureDetector(
+                  onTap: () => context.push('/legal/refunds'),
+                  child: const Text(
+                    'Refund Policy',
                     style: TextStyle(
                       fontSize: 11,
                       color: AppColors.primary,
@@ -433,12 +602,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     setState(() => _placing = true);
     try {
+      final gstin = _gstinCtrl.text.trim().toUpperCase();
       final response = await context.read<ApiClient>().post(
         '/api/orders/quote',
         body: {
           'vendorId': vendor.id,
           'addressId': address.id,
           'paymentMethod': _paymentMethod,
+          'fulfillmentMode': _fulfillmentMode,
+          if (_scheduledFor != null) 'scheduledFor': _scheduledFor!.toIso8601String(),
+          if (cart.couponCode != null) 'couponCode': cart.couponCode,
+          'invoiceRequired': _invoiceRequired,
+          if (_invoiceRequired && gstin.isNotEmpty) 'buyerGstin': gstin,
           'items': cart.items
               .map(
                 (i) => {
@@ -477,6 +652,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _row('Items', (quote['itemTotal'] as num).toDouble()),
                 _row('Delivery', (quote['deliveryFee'] as num).toDouble()),
                 _row('Platform fee', (quote['platformFee'] as num).toDouble()),
+                if (((quote['discount'] as num?)?.toDouble() ?? 0) > 0)
+                  _row(
+                    'Discount',
+                    -((quote['discount'] as num).toDouble()),
+                    color: AppColors.success,
+                  ),
                 _row('GST included', (quote['tax'] as num).toDouble()),
                 _row(
                   _paymentMethod == 'COD' ? 'Cash on delivery' : 'Pay online',
@@ -504,14 +685,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         vendor: vendor,
         items: cart.items,
         address: address,
-        itemTotal: cart.itemTotal,
-        deliveryFee: cart.deliveryFee,
-        platformFee: cart.platformFee,
-        tax: cart.tax,
-        discount: cart.couponDiscount,
-        grandTotal: cart.grandTotal,
+        itemTotal: (quote['itemTotal'] as num).toDouble(),
+        deliveryFee: (quote['deliveryFee'] as num).toDouble(),
+        platformFee: (quote['platformFee'] as num).toDouble(),
+        tax: (quote['tax'] as num).toDouble(),
+        discount: (quote['discount'] as num?)?.toDouble() ?? 0,
+        grandTotal: (quote['grandTotal'] as num).toDouble(),
         paymentMethod: _paymentMethod,
         couponCode: cart.couponCode,
+        fulfillmentMode: _fulfillmentMode,
+        scheduledFor: _scheduledFor,
+        invoiceRequired: _invoiceRequired,
+        buyerGstin: _invoiceRequired && gstin.isNotEmpty ? gstin : null,
       );
 
       cart.clear();

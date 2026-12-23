@@ -6,6 +6,8 @@ import { createApp } from './app';
 import { redis } from './lib/redis';
 import { initSocket, closeSocket } from './socket';
 import { expireStaleOnlineOrders, processRefundDueOrders } from './lib/order-lifecycle';
+import { drainNotificationOutbox } from './lib/notification-worker';
+import { runRetentionCleanup } from './lib/retention';
 
 async function main(): Promise<void> {
   // Fail fast if the DB is unreachable.
@@ -25,14 +27,18 @@ async function main(): Promise<void> {
   const server = http.createServer(app);
   await initSocket(server);
 
-  // Money-critical sweeps: reconcile stale online orders (they must never be
-  // cancelled while the provider actually captured money) and execute pending
-  // refunds. Both are idempotent and safe to run on every instance.
+  // Money-critical and notification sweeps: idempotent and safe on every replica.
   const sweeps = setInterval(() => {
     void expireStaleOnlineOrders().catch((err) => logger.error({ err }, 'Stale-order sweep failed'));
     void processRefundDueOrders().catch((err) => logger.error({ err }, 'Refund sweep failed'));
+    void drainNotificationOutbox().catch((err) => logger.error({ err }, 'Notification outbox sweep failed'));
   }, 60_000);
   sweeps.unref();
+
+  const retentionSweep = setInterval(() => {
+    void runRetentionCleanup().catch((err) => logger.error({ err }, 'Retention cleanup failed'));
+  }, 24 * 60 * 60_000);
+  retentionSweep.unref();
 
   server.listen(env.port, process.env.BIND_HOST || '0.0.0.0', () => {
     logger.info({ port: env.port }, 'Tamarin API ready');
@@ -42,6 +48,7 @@ async function main(): Promise<void> {
   const shutdown = (signal: string): void => {
     logger.info(`${signal} received — shutting down gracefully`);
     clearInterval(sweeps);
+    clearInterval(retentionSweep);
     void closeSocket();
     server.close(() => {
       void Promise.all([prisma.$disconnect(), redis?.isOpen ? redis.quit() : Promise.resolve()]).finally(() => {

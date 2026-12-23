@@ -36,6 +36,33 @@ class WholesaleTier {
   };
 }
 
+class ProductVariant {
+  final String label;
+  final String? size;
+  final String? color;
+  final String? sku;
+  final double? price;
+  final int? stockQuantity;
+
+  const ProductVariant({
+    required this.label,
+    this.size,
+    this.color,
+    this.sku,
+    this.price,
+    this.stockQuantity,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'label': label,
+    if (size != null) 'size': size,
+    if (color != null) 'color': color,
+    if (sku != null) 'sku': sku,
+    if (price != null) 'price': price,
+    if (stockQuantity != null) 'stockQuantity': stockQuantity,
+  };
+}
+
 class Product {
   final String id;
   final String vendorId;
@@ -66,8 +93,10 @@ class Product {
   final int? dispatchTimeDays;
   final List<WholesaleTier> wholesaleTiers;
   final List<String> colors;
+  final List<ProductVariant> variants;
   final String? material;
   final String imageUrl;
+  final List<String> images;
   final ProductType type;
   final bool isVeg;
   final bool isAvailable;
@@ -109,8 +138,10 @@ class Product {
     this.dispatchTimeDays,
     this.wholesaleTiers = const [],
     this.colors = const [],
+    this.variants = const [],
     this.material,
     required this.imageUrl,
+    this.images = const [],
     this.type = ProductType.food,
     this.isVeg = true,
     this.isAvailable = true,
@@ -122,6 +153,9 @@ class Product {
     this.sizes = const [],
     this.extras,
   });
+
+  List<String> get galleryImages =>
+      images.isNotEmpty ? images : (imageUrl.isNotEmpty ? [imageUrl] : const []);
 
   bool get hasDiscount => mrp != null && mrp! > price;
 

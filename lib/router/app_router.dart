@@ -15,6 +15,10 @@ import '../screens/product/product_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/profile/addresses_screen.dart';
 import '../screens/profile/delete_account_screen.dart';
+import '../screens/profile/sessions_screen.dart';
+import '../screens/profile/business_profile_screen.dart';
+import '../screens/support/support_screen.dart';
+import '../screens/orders/returns_screen.dart';
 import '../screens/legal/legal_screens.dart';
 import '../screens/search/search_screen.dart';
 import '../screens/shell/main_shell.dart';
@@ -25,11 +29,33 @@ import '../screens/vendor/vendor_screen.dart';
 final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _shellKey = GlobalKey<NavigatorState>();
 
+const _protectedPrefixes = [
+  '/checkout',
+  '/addresses',
+  '/favourites',
+  '/account/delete',
+  '/sessions',
+  '/support',
+  '/returns',
+  '/business-profile',
+];
+
 GoRouter createAppRouter() {
   return GoRouter(
     navigatorKey: _rootKey,
     initialLocation: '/',
     debugLogDiagnostics: false,
+    redirect: (context, state) {
+      final auth = context.read<AuthProvider>();
+      if (auth.restoring) return null;
+      final path = state.uri.path;
+      final needsAuth = _protectedPrefixes.any((p) => path == p || path.startsWith('$p/'));
+      if (needsAuth && !auth.isLoggedIn) {
+        final next = Uri.encodeComponent(state.uri.toString());
+        return '/login?next=$next';
+      }
+      return null;
+    },
     routes: [
       GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
       ShellRoute(
@@ -125,6 +151,23 @@ GoRouter createAppRouter() {
         builder: (context, state) => const DeleteAccountScreen(),
       ),
       GoRoute(
+        path: '/sessions',
+        builder: (context, state) => const SessionsScreen(),
+      ),
+      GoRoute(
+        path: '/business-profile',
+        builder: (context, state) => const BusinessProfileScreen(),
+      ),
+      GoRoute(
+        path: '/returns',
+        builder: (context, state) => const ReturnsScreen(),
+      ),
+      GoRoute(
+        path: '/support',
+        builder: (context, state) =>
+            SupportScreen(orderId: state.uri.queryParameters['orderId']),
+      ),
+      GoRoute(
         path: '/addresses',
         builder: (context, state) => const AddressesScreen(),
       ),
@@ -135,6 +178,14 @@ GoRouter createAppRouter() {
       GoRoute(
         path: '/legal/terms',
         builder: (context, state) => const TermsOfServiceScreen(),
+      ),
+      GoRoute(
+        path: '/legal/refunds',
+        builder: (context, state) => const RefundPolicyScreen(),
+      ),
+      GoRoute(
+        path: '/legal/grievance',
+        builder: (context, state) => const GrievancePolicyScreen(),
       ),
       // Selling happens in the separate Tamarin Partner app; the customer
       // CTAs open its store listing (see core/utils/store_links.dart).

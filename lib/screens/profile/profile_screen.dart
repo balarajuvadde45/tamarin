@@ -171,6 +171,26 @@ class ProfileScreen extends StatelessWidget {
                   : 'Manage delivery addresses',
               () => context.push('/addresses'),
             ),
+            if (user != null) ...[
+              _tile(
+                Icons.business_center_outlined,
+                'Business buyer profile',
+                'GSTIN, wholesale quotes & B2B settings',
+                () => context.push('/business-profile'),
+              ),
+              _tile(
+                Icons.assignment_return_outlined,
+                'Returns & replacements',
+                'Track item return requests',
+                () => context.push('/returns'),
+              ),
+              _tile(
+                Icons.security_rounded,
+                'Security & devices',
+                'Two-factor auth & active sessions',
+                () => context.push('/sessions'),
+              ),
+            ],
             if (user?.role == 'ADMIN')
               _tile(
                 Icons.admin_panel_settings_outlined,
@@ -187,10 +207,28 @@ class ProfileScreen extends StatelessWidget {
               () => showSellDialog(context),
             ),
             _tile(
+              Icons.support_agent_rounded,
+              'Support tickets',
+              'Create or track help requests',
+              () => context.push('/support'),
+            ),
+            _tile(
               Icons.help_outline_rounded,
               'Help & support',
               'Order updates, refunds and common questions',
               () => showSupportSheet(context),
+            ),
+            _tile(
+              Icons.currency_rupee_rounded,
+              'Cancellation & refunds',
+              'Return windows and refund policy',
+              () => context.push('/legal/refunds'),
+            ),
+            _tile(
+              Icons.report_problem_outlined,
+              'Grievance redressal',
+              'Consumer protection and escalation',
+              () => context.push('/legal/grievance'),
             ),
             _tile(
               Icons.privacy_tip_outlined,

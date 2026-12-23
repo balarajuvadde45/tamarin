@@ -58,6 +58,10 @@ class OrderProvider extends ChangeNotifier {
     }
   }
 
+  Future<Map<String, dynamic>> previewReorder(String orderId) async {
+    return _api.get('/api/orders/$orderId/reorder-preview');
+  }
+
   Future<Order> placeOrder({
     required String quoteHash,
     required Vendor vendor,
@@ -71,6 +75,10 @@ class OrderProvider extends ChangeNotifier {
     required double grandTotal,
     required String paymentMethod,
     String? couponCode,
+    String fulfillmentMode = 'LOCAL_DELIVERY',
+    DateTime? scheduledFor,
+    bool invoiceRequired = false,
+    String? buyerGstin,
   }) async {
     if (_api.token == null) {
       throw Exception('Please log in to place an order.');
@@ -80,6 +88,13 @@ class OrderProvider extends ChangeNotifier {
       'vendorId': vendor.id,
       'addressId': address.id,
       'paymentMethod': paymentMethod,
+      'fulfillmentMode': fulfillmentMode,
+      if (scheduledFor != null) 'scheduledFor': scheduledFor.toIso8601String(),
+      if (couponCode != null && couponCode.trim().isNotEmpty)
+        'couponCode': couponCode.trim().toUpperCase(),
+      'invoiceRequired': invoiceRequired,
+      if (buyerGstin != null && buyerGstin.trim().isNotEmpty)
+        'buyerGstin': buyerGstin.trim().toUpperCase(),
       'quoteHash': quoteHash,
       'items': items
           .map(

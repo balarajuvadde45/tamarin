@@ -22,6 +22,11 @@ import { buyerRouter } from './routes/buyer';
 import { reviewsRouter } from './routes/reviews';
 import { paymentsRouter } from './routes/payments';
 import { mediaRouter, uploadDir } from './routes/media';
+import { couponsRouter } from './routes/coupons';
+import { returnsRouter } from './routes/returns';
+import { supportRouter } from './routes/support';
+import { b2bRouter } from './routes/b2b';
+import { payoutsRouter } from './routes/payouts';
 
 const isTest = process.env.NODE_ENV === 'test';
 
@@ -132,6 +137,11 @@ export function createApp(): Express {
   app.use('/api/favorites', favoritesRouter);
   app.use('/api/addresses', addressesRouter);
   app.use('/api/reviews', reviewsRouter);
+  app.use('/api/coupons', couponsRouter);
+  app.use('/api/returns', returnsRouter);
+  app.use('/api/support', supportRouter);
+  app.use('/api/b2b', b2bRouter);
+  app.use('/api/payouts', payoutsRouter);
   app.use('/api/media', mediaRouter);
   app.use('/media', express.static(uploadDir()));
 

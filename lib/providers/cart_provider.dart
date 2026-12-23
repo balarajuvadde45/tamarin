@@ -62,6 +62,54 @@ class CartProvider extends ChangeNotifier {
     return _vendorId == null || _vendorId == vendorId || _items.isEmpty;
   }
 
+  /// Grouped items by vendorId (enables multi-seller cart review & batch checkout).
+  Map<String, List<CartItem>> get vendorGroups {
+    final map = <String, List<CartItem>>{};
+    for (final item in _items) {
+      map.putIfAbsent(item.product.vendorId, () => []).add(item);
+    }
+    return map;
+  }
+
+  bool get isMultiVendor => vendorGroups.keys.length > 1;
+
+  void applyCoupon(String code, double discount) {
+    _couponCode = code.trim().toUpperCase();
+    _couponDiscount = discount < 0 ? 0 : discount;
+    _changed();
+  }
+
+  void addItemForVendorGroup(
+    Product product, {
+    int quantity = 1,
+    String? size,
+    String? instructions,
+    Vendor? vendor,
+  }) {
+    _vendorId ??= product.vendorId;
+    _vendor ??= vendor;
+    final normalizedQuantity = product.normalizeQuantity(quantity);
+    final idx = _items.indexWhere(
+      (i) => i.product.id == product.id && i.selectedSize == size,
+    );
+    if (idx >= 0) {
+      _items[idx] = _items[idx].copyWith(
+        quantity: product.normalizeQuantity(_items[idx].quantity + normalizedQuantity),
+      );
+    } else {
+      _items.add(
+        CartItem(
+          id: _uuid.v4(),
+          product: product,
+          quantity: normalizedQuantity,
+          selectedSize: size,
+          specialInstructions: instructions,
+        ),
+      );
+    }
+    _changed();
+  }
+
   void setVendorContext(Vendor? vendor) {
     if (vendor == null) return;
     _vendor = vendor;

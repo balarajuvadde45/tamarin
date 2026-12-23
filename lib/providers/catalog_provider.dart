@@ -50,6 +50,7 @@ class CatalogProvider extends ChangeNotifier {
   List<Vendor> _popular = [];
   List<Vendor> _topRated = [];
   List<Product> _bestsellers = [];
+  List<String> _trendingSearches = [];
 
   /// Live search results from API (when query is active).
   List<Vendor> _searchVendors = [];
@@ -78,6 +79,18 @@ class CatalogProvider extends ChangeNotifier {
   List<Vendor> get popularVendors => List.unmodifiable(_popular);
   List<Vendor> get topRated => List.unmodifiable(_topRated);
   List<Product> get bestsellers => List.unmodifiable(_bestsellers);
+  List<String> get trendingSearches => List.unmodifiable(_trendingSearches);
+
+  Future<void> loadTrendingSearches() async {
+    try {
+      final res = await _api.get('/api/catalog/trending-searches');
+      _trendingSearches = (res['terms'] as List? ?? [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      notifyListeners();
+    } catch (_) {}
+  }
 
   Future<void> loadHome() async {
     final request = ++_homeRequest;

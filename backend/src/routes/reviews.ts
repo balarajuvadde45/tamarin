@@ -133,3 +133,78 @@ reviewsRouter.patch('/:id', requireAuth, async (req: AuthedRequest, res, next) =
     res.json({ review: { id: review.id, isHidden: review.isHidden } });
   } catch (e) { next(e); }
 });
+
+/** Allow signed-in buyers to flag a review for moderation. */
+reviewsRouter.post('/:id/report', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const { reason } = z.object({ reason: z.string().trim().min(3).max(300) }).parse(req.body);
+    const reviewId = String(req.params.id);
+    const review = await prisma.review.findUnique({ where: { id: reviewId }, select: { id: true } });
+    if (!review) { res.status(404).json({ error: 'Review not found' }); return; }
+    const report = await prisma.reviewReport.upsert({
+      where: { reviewId_userId: { reviewId, userId: req.user!.sub } },
+      create: { reviewId, userId: req.user!.sub, reason },
+      update: { reason, status: 'OPEN' },
+    });
+    res.status(201).json({ report });
+  } catch (e) { next(e); }
+});
+
+/** Admin list of reported reviews. */
+reviewsRouter.get('/reports', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    if (req.user!.role !== 'ADMIN') { res.status(403).json({ error: 'Administrator access required' }); return; }
+    const status = typeof req.query.status === 'string' ? req.query.status : 'OPEN';
+    const reports = await prisma.reviewReport.findMany({
+      where: ['OPEN', 'DISMISSED', 'HIDDEN'].includes(status) ? { status } : {},
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      include: {
+        review: { select: { id: true, rating: true, title: true, body: true, isHidden: true, productId: true } },
+        user: { select: { name: true } },
+      },
+    });
+    res.json({ reports });
+  } catch (e) { next(e); }
+});
+
+/** Admin resolves a review report (dismiss or hide review and recalculate product rating). */
+reviewsRouter.patch('/reports/:id', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    if (req.user!.role !== 'ADMIN') { res.status(403).json({ error: 'Administrator access required' }); return; }
+    const body = z.object({
+      action: z.enum(['DISMISS', 'HIDE_REVIEW']),
+      resolutionNote: z.string().max(500).optional(),
+    }).parse(req.body);
+    const updated = await prisma.$transaction(async tx => {
+      const report = await tx.reviewReport.findUnique({
+        where: { id: String(req.params.id) },
+        include: { review: true },
+      });
+      if (!report) throw Object.assign(new Error('Report not found'), { status: 404 });
+      if (body.action === 'HIDE_REVIEW') {
+        await tx.review.update({
+          where: { id: report.reviewId },
+          data: { isHidden: true, moderatedBy: req.user!.sub, moderationNote: body.resolutionNote ?? report.reason },
+        });
+        const agg = await tx.review.aggregate({
+          where: { productId: report.review.productId, isHidden: false },
+          _avg: { rating: true }, _count: { rating: true },
+        });
+        await tx.product.update({
+          where: { id: report.review.productId },
+          data: { rating: Math.round((agg._avg.rating ?? 0) * 10) / 10, reviewCount: agg._count.rating },
+        });
+      }
+      return tx.reviewReport.update({
+        where: { id: report.id },
+        data: {
+          status: body.action === 'HIDE_REVIEW' ? 'HIDDEN' : 'DISMISSED',
+          resolvedBy: req.user!.sub,
+          resolutionNote: body.resolutionNote ?? null,
+        },
+      });
+    });
+    res.json({ report: updated });
+  } catch (e) { next(e); }
+});

@@ -8,7 +8,9 @@ import '../../core/utils/responsive.dart';
 import '../../models/order.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/cart_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/api_mappers.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/empty_state.dart';
 
@@ -397,8 +399,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: const Text('Cancel order?'),
-                    content: const Text(
-                      'Are you sure you want to cancel this order?',
+                    content: Text(
+                      order.paymentMethod == 'COD'
+                          ? 'Are you sure you want to cancel this order?'
+                          : 'Are you sure you want to cancel this order? Any captured online payment will be queued for refund.',
                     ),
                     actions: [
                       TextButton(
@@ -699,10 +703,133 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                if (order.status == OrderStatus.delivered)
+                  FilledButton.icon(
+                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    label: const Text('Reorder'),
+                    onPressed: () async {
+                      try {
+                        final preview = await context.read<OrderProvider>().previewReorder(order.id);
+                        final available = (preview['available'] as List? ?? []);
+                        final unavailable = (preview['unavailable'] as List? ?? []).cast<String>();
+                        if (!context.mounted) return;
+                        if (available.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('No items from this order are currently available.')),
+                          );
+                          return;
+                        }
+                        final cart = context.read<CartProvider>();
+                        cart.clear();
+                        for (final entry in available) {
+                          final m = Map<String, dynamic>.from(entry as Map);
+                          final product = productFromJson(Map<String, dynamic>.from(m['product'] as Map));
+                          cart.addItemForVendorGroup(
+                            product,
+                            quantity: (m['quantity'] as num?)?.toInt() ?? 1,
+                            size: m['selectedSize'] as String?,
+                          );
+                        }
+                        if (unavailable.isNotEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Skipped unavailable: ${unavailable.join(', ')}')),
+                          );
+                        }
+                        context.push('/cart');
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+                        }
+                      }
+                    },
+                  ),
+                if (order.status == OrderStatus.delivered && order.items.isNotEmpty)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.assignment_return_outlined, size: 18),
+                    label: const Text('Request return'),
+                    onPressed: () => _showReturnSheet(context, order),
+                  ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.support_agent_rounded, size: 18),
+                  label: const Text('Get help'),
+                  onPressed: () => context.push('/support?orderId=${order.id}'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _showReturnSheet(BuildContext context, Order order) async {
+    final reasonCtrl = TextEditingController();
+    String itemId = order.items.first.id;
+    String type = 'RETURN';
+    final api = context.read<ApiClient>();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Request return / replacement'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: itemId,
+                decoration: const InputDecoration(labelText: 'Item'),
+                items: order.items
+                    .map((i) => DropdownMenuItem(value: i.id, child: Text(i.product.name, overflow: TextOverflow.ellipsis)))
+                    .toList(),
+                onChanged: (v) => setLocal(() => itemId = v ?? itemId),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: type,
+                decoration: const InputDecoration(labelText: 'Request type'),
+                items: const [
+                  DropdownMenuItem(value: 'RETURN', child: Text('Return & refund')),
+                  DropdownMenuItem(value: 'REPLACEMENT', child: Text('Replacement')),
+                ],
+                onChanged: (v) => setLocal(() => type = v ?? type),
+              ),
+              const SizedBox(height: 8),
+              TextField(controller: reasonCtrl, decoration: const InputDecoration(labelText: 'Reason')),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  await api.post('/api/returns', body: {
+                    'orderId': order.id,
+                    'orderItemId': itemId,
+                    'type': type,
+                    'reason': reasonCtrl.text.trim(),
+                  });
+                  if (ctx.mounted) Navigator.pop(ctx, true);
+                } catch (e) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('$e')));
+                  }
+                }
+              },
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (submitted == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Return request submitted')));
+      context.push('/returns');
+    }
   }
 
   String _label(OrderStatus s) {

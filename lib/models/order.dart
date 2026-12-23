@@ -96,6 +96,11 @@ class Order {
   final String? deliveryPartner;
   final DateTime? estimatedDelivery;
   final String? couponCode;
+  final String? checkoutGroupId;
+  final String fulfillmentMode;
+  final DateTime? scheduledFor;
+  final bool invoiceRequired;
+  final String? buyerGstin;
   final double? riderLat;
   final double? riderLng;
   final double? vendorLat;
@@ -124,6 +129,11 @@ class Order {
     this.deliveryPartner,
     this.estimatedDelivery,
     this.couponCode,
+    this.checkoutGroupId,
+    this.fulfillmentMode = 'LOCAL_DELIVERY',
+    this.scheduledFor,
+    this.invoiceRequired = false,
+    this.buyerGstin,
     this.riderLat,
     this.riderLng,
     this.vendorLat,
@@ -185,6 +195,11 @@ class Order {
       deliveryPartner: deliveryPartner ?? this.deliveryPartner,
       estimatedDelivery: estimatedDelivery,
       couponCode: couponCode,
+      checkoutGroupId: checkoutGroupId,
+      fulfillmentMode: fulfillmentMode,
+      scheduledFor: scheduledFor,
+      invoiceRequired: invoiceRequired,
+      buyerGstin: buyerGstin,
       riderLat: riderLat ?? this.riderLat,
       riderLng: riderLng ?? this.riderLng,
       vendorLat: vendorLat,
